@@ -15,8 +15,6 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'user',
   plan TEXT NOT NULL DEFAULT 'free',
-  stripe_customer_id TEXT,
-  stripe_subscription_id TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS assistants (
@@ -112,6 +110,20 @@ export function db(): Database.Database {
 
 /** Additive migrations for databases created by earlier versions. */
 function migrate(conn: Database.Database) {
+  // Users: Razorpay billing (INR) replaced the original Stripe columns.
+  const ucols = new Set((conn.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name));
+  const addU = (name: string, ddl: string) => {
+    if (!ucols.has(name)) conn.exec(`ALTER TABLE users ADD COLUMN ${name} ${ddl}`);
+  };
+  addU("billing_cycle", "TEXT");
+  addU("subscription_id", "TEXT");
+  addU("subscription_status", "TEXT");
+  addU("current_period_end", "INTEGER");
+  addU("gstin", "TEXT");
+  addU("billing_name", "TEXT");
+  addU("pending_subscription_id", "TEXT");
+  conn.exec("UPDATE users SET plan = 'agency' WHERE plan = 'pro'");
+
   const cols = new Set((conn.prepare("PRAGMA table_info(assistants)").all() as { name: string }[]).map((c) => c.name));
   const add = (name: string, ddl: string) => {
     if (!cols.has(name)) conn.exec(`ALTER TABLE assistants ADD COLUMN ${name} ${ddl}`);
@@ -138,9 +150,17 @@ export type User = {
   name: string;
   password_hash: string;
   role: "user" | "admin";
-  plan: "free" | "pro";
-  stripe_customer_id: string | null;
-  stripe_subscription_id: string | null;
+  plan: "free" | "growth" | "agency";
+  billing_cycle: "monthly" | "yearly" | null;
+  subscription_id: string | null;
+  /** Razorpay status: created | authenticated | active | pending | halted | cancelled | completed | expired, plus our "cancelling". */
+  subscription_status: string | null;
+  /** Unix ms when the current paid period ends. */
+  current_period_end: number | null;
+  gstin: string | null;
+  billing_name: string | null;
+  /** Subscription created at checkout but not yet confirmed. */
+  pending_subscription_id: string | null;
   created_at: number;
 };
 

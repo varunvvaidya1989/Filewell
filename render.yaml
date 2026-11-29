@@ -24,11 +24,19 @@ services:
         value: medium
       - key: VOYAGE_API_KEY
         sync: false
-      - key: STRIPE_SECRET_KEY
+      - key: RAZORPAY_KEY_ID
         sync: false
-      - key: STRIPE_WEBHOOK_SECRET
+      - key: RAZORPAY_KEY_SECRET
         sync: false
-      - key: STRIPE_PRICE_ID
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_PLAN_GROWTH_MONTHLY
+        sync: false
+      - key: RAZORPAY_PLAN_GROWTH_YEARLY
+        sync: false
+      - key: RAZORPAY_PLAN_AGENCY_MONTHLY
+        sync: false
+      - key: RAZORPAY_PLAN_AGENCY_YEARLY
         sync: false
       - key: ADMIN_EMAILS
         sync: false

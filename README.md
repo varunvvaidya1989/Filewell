@@ -2,7 +2,7 @@
 
 **White-label AI assistants for agencies.** Give every client a branded AI assistant trained on their own documents, embed it on their website with one script tag, watch every conversation, and charge for it.
 
-Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude for chat, and Stripe for billing.
+Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude for chat, and Razorpay for subscription billing in Indian Rupees.
 
 ---
 
@@ -20,20 +20,24 @@ Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude 
 | **Inbox** | Each assistant has a conversation inbox covering the widget and the playground |
 | **Admin** | An `/admin` page with instance stats, every user with plan and usage, and searchable conversations across all accounts |
 | **Plans and limits** | Monthly message, assistant and knowledge-source limits per plan, checked on the server |
-| **Billing** | Stripe Checkout for subscriptions, the Customer Portal, and a webhook that keeps each user's plan in sync |
+| **Billing (India)** | INR plans billed monthly or yearly through Razorpay Subscriptions (UPI Autopay, cards, netbanking). Prices shown exclusive of 18% GST, with the GST-inclusive total. Business name and GSTIN capture, cancel-at-period-end, plan switching, and a signed webhook that keeps each account's plan in sync |
 | **Auth** | Email and password (bcrypt) with signed, httpOnly JWT session cookies |
 | **Landing page** | Hero, features, how it works, pricing, FAQ and CTA. Works on mobile |
 
-### Plans (edit in `src/lib/plans.ts`)
+### Plans and pricing (edit in `src/lib/plans.ts`)
 
-| | Starter (free) | Agency ($49/mo) |
-|---|---|---|
-| Assistants | 1 | 25 |
-| AI messages / month | 100 | 5,000 |
-| Knowledge sources | 10 | 500 |
-| Remove Filewell branding | — | ✓ |
+Prices are in Indian Rupees and exclude 18% GST. Yearly billing costs 10 months' price, so 2 months are free.
 
-The price shown on the page is display text only. What a customer is actually charged comes from the Stripe Price you set in `STRIPE_PRICE_ID`.
+| | Free | Growth | Agency |
+|---|---|---|---|
+| Monthly price | ₹0 | ₹1,499 + GST (₹1,768.82) | ₹3,999 + GST (₹4,718.82) |
+| Yearly price | ₹0 | ₹14,990 + GST (₹17,688.20) | ₹39,990 + GST (₹47,188.20) |
+| AI characters (assistants) | 1 | 5 | 25 |
+| AI messages / month | 100 | 1,500 | 6,000 |
+| Knowledge sources | 10 | 100 | 500 |
+| Remove Filewell branding | — | — | ✓ |
+
+Limits are read from `src/lib/plans.ts`. The amount actually charged is the amount of the Razorpay plan, so if you change a price, also create a new Razorpay plan (see below) and update the `RAZORPAY_PLAN_*` variable.
 
 ---
 
@@ -45,7 +49,7 @@ The price shown on the page is display text only. What a customer is actually ch
 - **Embeddings** are pluggable:
   - With `VOYAGE_API_KEY` set, Filewell uses [Voyage AI](https://www.voyageai.com/) dense embeddings (recommended for production).
   - Without it, Filewell uses a built-in local lexical embedding. It needs no key and works offline, and is good enough for small knowledge bases.
-- **Stripe** for subscriptions, `jose` for JWTs, `bcryptjs` for password hashing, `unpdf` for PDF text extraction
+- **Razorpay** for INR subscriptions (called over its REST API, no SDK), `jose` for JWTs, `bcryptjs` for password hashing, `unpdf` for PDF text extraction
 
 ```
 src/
@@ -60,7 +64,7 @@ src/
     embed.js/                the embed loader script
     api/                     JSON + streaming endpoints
   components/                UI (ChatPanel, KnowledgeManager, ...)
-  lib/                       db, auth, chat/RAG pipeline, embeddings, ingest, stripe, usage
+  lib/                       db, auth, chat/RAG pipeline, embeddings, ingest, billing (Razorpay), plans, usage
 ```
 
 ---
@@ -92,15 +96,16 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `AUTH_SECRET` | **prod** | Long random string used to sign session cookies. Generate one with `openssl rand -base64 32`. Dev falls back to an insecure default |
-| `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://filewell.example.com`. Used in Stripe redirects and embed snippets |
+| `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://filewell.example.com`. Used in embed snippets |
 | `ANTHROPIC_API_KEY` | for real AI | From https://console.anthropic.com. Without it, the app runs in demo mode |
 | `ANTHROPIC_MODEL` | no | Defaults to `claude-opus-5-5` |
 | `CLAUDE_EFFORT` | no | `low` · `medium` (default) · `high` · `xhigh` · `max`. Lower is faster and cheaper |
 | `VOYAGE_API_KEY` | no | Turns on Voyage embeddings. Re-import your sources after switching (see below) |
 | `VOYAGE_MODEL` | no | Defaults to `voyage-3.5-lite` |
-| `STRIPE_SECRET_KEY` | for billing | `sk_test_...` in test mode |
-| `STRIPE_PRICE_ID` | for billing | The recurring Price for the Agency plan (`price_...`) |
-| `STRIPE_WEBHOOK_SECRET` | for billing | `whsec_...` from the Stripe CLI or Dashboard webhook endpoint |
+| `RAZORPAY_KEY_ID` | for billing | `rzp_test_...` while testing, `rzp_live_...` in production. Sent to the browser for Checkout |
+| `RAZORPAY_KEY_SECRET` | for billing | The matching key secret. Server only |
+| `RAZORPAY_WEBHOOK_SECRET` | for billing | The secret you type when creating the webhook in the Razorpay Dashboard |
+| `RAZORPAY_PLAN_GROWTH_MONTHLY` · `_GROWTH_YEARLY` · `_AGENCY_MONTHLY` · `_AGENCY_YEARLY` | for billing | Razorpay plan IDs (`plan_...`), printed by `npm run razorpay:plans` |
 | `ADMIN_EMAILS` | no | Comma-separated emails that get the admin role |
 | `DATABASE_PATH` | no | SQLite file path. Defaults to `./data/filewell.db`. Point it at a persistent volume in production |
 
@@ -108,22 +113,26 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 
 ---
 
-## Stripe (test mode) setup
+## Razorpay setup (INR billing)
 
-1. In the [Stripe Dashboard](https://dashboard.stripe.com/test/products) (with **Test mode** on), create a product called "Agency" with a **recurring monthly price**, e.g. $49. Copy the price ID (`price_...`) into `STRIPE_PRICE_ID`.
-2. Copy your test secret key (`sk_test_...`) into `STRIPE_SECRET_KEY`.
-3. Forward webhooks to your machine:
+You need a Razorpay account. Test mode works straight away; live payments need your business KYC to be approved.
+
+1. **API keys.** In the [Razorpay Dashboard](https://dashboard.razorpay.com), switch to **Test mode** and go to *Account & Settings → API Keys*. Generate a key and put the ID and secret in `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+2. **Subscriptions.** Make sure the **Subscriptions** product is enabled on your account (*Products* in the Dashboard).
+3. **Plans.** Create the four plans in one go:
    ```bash
-   stripe login
-   stripe listen --forward-to localhost:3000/api/stripe/webhook
+   npm run razorpay:plans
    ```
-   Put the `whsec_...` that it prints into `STRIPE_WEBHOOK_SECRET`, then restart `npm run dev`.
-4. In the app, go to **Plan & billing → Upgrade to Agency** and pay with the test card `4242 4242 4242 4242` (any future expiry date, any CVC). The webhook switches your account to Agency within a few seconds.
-5. **Manage billing** opens the Stripe Customer Portal. Turn the portal on once at *Settings → Billing → Customer portal*. When a subscription is cancelled, the account drops back to Starter automatically.
+   The script reads your keys from the environment (export them, or prefix the command with them). It creates monthly and yearly plans for Growth and Agency, with **GST-inclusive amounts** (₹1,768.82, ₹17,688.20, ₹4,718.82 and ₹47,188.20), because Razorpay charges a plan's amount as it is. It then prints four `RAZORPAY_PLAN_*=plan_...` lines to paste into `.env`.
+4. **Webhook.** In *Account & Settings → Webhooks*, add `https://YOUR_DOMAIN/api/billing/webhook`, choose a secret and put it in `RAZORPAY_WEBHOOK_SECRET`. Select all `subscription.*` events (at least `authenticated`, `activated`, `charged`, `pending`, `halted`, `cancelled`, `completed`). For local testing, expose port 3000 with a tunnel such as `ngrok http 3000` and use that URL.
+5. **Try it.** Restart the app, open **Plan & billing**, and choose a plan. Razorpay Checkout opens and you pay with a [Razorpay test card or test UPI ID](https://razorpay.com/docs/payments/payments/test-card-upi-details/). The account switches plan as soon as the payment is verified.
 
-In production, add a webhook endpoint at `https://YOUR_DOMAIN/api/stripe/webhook` for these events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`.
+**How billing behaves**
 
----
+- **Upgrading or switching plan** (for example Growth monthly → Agency yearly) creates a new subscription. Once it is paid, the old one is cancelled immediately. There is no proration: the unused part of the old period isn't refunded automatically.
+- **Cancelling** stops renewal at the end of the paid period. The plan stays active until then, and the account then moves to Free.
+- **Failed renewals**: while Razorpay retries (`pending`) the plan stays active. If retries run out (`halted`), the account moves to Free.
+- **GST**: prices are shown excluding 18% GST, with the GST-inclusive total that is actually charged. Customers can save a business name and GSTIN on the billing page, and these are attached to their Razorpay subscription as notes. Configure your own GSTIN and invoice settings in the Razorpay Dashboard, and confirm in test mode that the receipts and invoices Razorpay sends meet your GST compliance needs.
 
 ## Embedding the widget
 
@@ -150,7 +159,7 @@ Filewell keeps its data in a single SQLite file, so deploy it **where the disk p
 
 All of the options below use the included `Dockerfile`.
 
-### Option A — Fly.io (recommended, about $5/month)
+### Option A — Fly.io (recommended; `fly.toml` uses the Mumbai region, `bom`)
 
 ```bash
 fly launch --no-deploy                          # pick an app name and region (keeps fly.toml)
@@ -158,7 +167,9 @@ fly volumes create filewell_data --size 1
 fly secrets set AUTH_SECRET=$(openssl rand -base64 32) \
   APP_URL=https://<your-app>.fly.dev \
   ANTHROPIC_API_KEY=sk-ant-... \
-  STRIPE_SECRET_KEY=sk_test_... STRIPE_PRICE_ID=price_... STRIPE_WEBHOOK_SECRET=whsec_... \
+  RAZORPAY_KEY_ID=rzp_live_... RAZORPAY_KEY_SECRET=... RAZORPAY_WEBHOOK_SECRET=... \
+  RAZORPAY_PLAN_GROWTH_MONTHLY=plan_... RAZORPAY_PLAN_GROWTH_YEARLY=plan_... \
+  RAZORPAY_PLAN_AGENCY_MONTHLY=plan_... RAZORPAY_PLAN_AGENCY_YEARLY=plan_... \
   ADMIN_EMAILS=you@example.com
 fly deploy
 ```
@@ -178,8 +189,8 @@ On Railway, deploy from the repository (it detects the Dockerfile), add a **Volu
 
 ### After you deploy
 
-1. Set `APP_URL` to the real domain so embed snippets and Stripe redirects point there.
-2. Add the Stripe webhook endpoint described above.
+1. Set `APP_URL` to the real domain so embed snippets point there.
+2. Add the Razorpay webhook endpoint described above, using live-mode keys and plans (run `npm run razorpay:plans` again with live keys).
 3. Sign up with an email listed in `ADMIN_EMAILS`.
 4. Back up `/data/filewell.db`. For example, `sqlite3 /data/filewell.db ".backup backup.db"` on a cron, or [Litestream](https://litestream.io) to S3.
 
@@ -207,3 +218,4 @@ On Railway, deploy from the repository (it detects the Dockerfile), add a **Volu
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | Type-check (`tsc --noEmit`) |
 | `npm run make-admin -- <email>` | Give an existing user the admin role |
+| `npm run razorpay:plans` | Create the four Razorpay plans and print their IDs |

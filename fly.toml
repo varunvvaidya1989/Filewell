@@ -1,6 +1,6 @@
 # Fly.io config — run `fly launch --no-deploy` first to set your own app name/region.
 app = "filewell"
-primary_region = "iad"
+primary_region = "bom"  # Mumbai — closest to Indian users
 
 [build]
 

@@ -2,13 +2,14 @@
   "name": "filewell",
   "version": "0.1.0",
   "private": true,
-  "description": "Filewell — white-label AI assistant dashboard with knowledge bases (RAG), embeddable widget and Stripe billing.",
+  "description": "Filewell \u2014 white-label AI assistant dashboard with knowledge bases (RAG), embeddable widget and Stripe billing.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "make-admin": "node scripts/make-admin.mjs"
+    "make-admin": "node scripts/make-admin.mjs",
+    "razorpay:plans": "node scripts/razorpay-setup-plans.mjs"
   },
   "engines": {
     "node": ">=20.9"
@@ -26,7 +27,6 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "server-only": "^0.0.1",
-    "stripe": "^23.2.0",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },

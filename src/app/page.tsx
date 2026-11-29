@@ -15,7 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { ButtonLink, Logo } from "@/components/ui";
-import { PLANS } from "@/lib/plans";
+import { PricingTable } from "@/components/PricingTable";
 import { currentUser } from "@/lib/auth";
 import { avatarDataUri } from "@/lib/character";
 
@@ -68,7 +68,7 @@ export default async function Landing() {
               </ButtonLink>
               <ButtonLink href="#how" variant="secondary" className="px-5 py-2.5 text-base">See how it works</ButtonLink>
             </div>
-            <p className="mt-4 text-xs text-slate-500">Free plan · No credit card required</p>
+            <p className="mt-4 text-xs text-slate-500">Free plan · No card required · Paid plans from ₹1,499/month</p>
           </div>
           <HeroMock />
         </div>
@@ -143,35 +143,11 @@ export default async function Landing() {
       {/* Pricing */}
       <section id="pricing" className="mx-auto max-w-6xl px-4 sm:px-6 py-20 sm:py-24">
         <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-3xl font-semibold tracking-tight">Simple pricing that scales with your client list</h2>
-          <p className="mt-3 text-slate-600">Start free. Upgrade when you&apos;re ready to white-label and grow.</p>
+          <h2 className="text-3xl font-semibold tracking-tight">Simple rupee pricing that grows with your client list</h2>
+          <p className="mt-3 text-slate-600">Start free. Pay monthly or yearly by UPI, card or netbanking. Prices exclude 18% GST.</p>
         </div>
-        <div className="mt-12 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-          {Object.values(PLANS).map((p) => {
-            const featured = p.id === "pro";
-            return (
-              <div key={p.id} className={`rounded-2xl p-8 border ${featured ? "border-brand-600 ring-4 ring-brand-100 shadow-lg" : "border-slate-200"}`}>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">{p.name}</h3>
-                  {featured && <span className="rounded-full bg-brand-600 text-white text-xs px-2.5 py-1 font-medium">Most popular</span>}
-                </div>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-4xl font-semibold">{p.price}</span>
-                  <span className="text-slate-500">/month</span>
-                </div>
-                <ul className="mt-6 space-y-2.5">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm text-slate-700">
-                      <Check size={16} className="text-brand-600 mt-0.5 shrink-0" /> {f}
-                    </li>
-                  ))}
-                </ul>
-                <ButtonLink href={user ? (featured ? "/app/billing" : "/app") : "/signup"} variant={featured ? "primary" : "secondary"} className="mt-8 w-full py-2.5">
-                  {featured ? "Upgrade to Agency" : "Start for free"}
-                </ButtonLink>
-              </div>
-            );
-          })}
+        <div className="mt-10">
+          <PricingTable mode="landing" signedIn={!!user} />
         </div>
       </section>
 
@@ -183,6 +159,7 @@ export default async function Landing() {
             {[
               ["Which AI model powers Filewell?", "Filewell uses Anthropic's Claude for chat. Answers are grounded in each assistant's own knowledge base and cite their sources."],
               ["Can I resell this to my clients?", "Yes — that's the point. On the Agency plan you can remove all Filewell branding and give each client their own branded assistant."],
+              ["How do payments and GST work?", "Plans are billed in rupees through Razorpay with UPI Autopay, cards or netbanking. Prices exclude 18% GST, which is added at checkout, and Razorpay emails a receipt for every payment. You can add your business name and GSTIN on the billing page."],
               ["What can I upload?", "PDFs, text, Markdown, CSV, JSON and HTML files up to 10 MB, plus any public web page URL or pasted text."],
               ["Is my clients' data used to train models?", "No. Documents are stored in your Filewell database and only sent to the model as context for the specific question being answered."],
               ["How do I put the assistant on a website?", "Copy the one-line script from the Embed tab and paste it before </body>. A chat bubble appears in the corner, styled with your client's brand."],

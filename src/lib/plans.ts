@@ -1,9 +1,21 @@
-export type PlanId = "free" | "pro";
+/**
+ * Plans and Indian (INR) pricing. Prices are per month, exclusive of 18% GST.
+ * Yearly billing = 10 x monthly (2 months free). Edit here to change tiers.
+ */
+
+export type PlanId = "free" | "growth" | "agency";
+export type Cycle = "monthly" | "yearly";
+
+export const GST_RATE = 0.18;
 
 export type Plan = {
   id: PlanId;
   name: string;
-  price: string;
+  tagline: string;
+  /** Monthly price in rupees, excluding GST. */
+  monthly: number;
+  /** Yearly price in rupees, excluding GST. */
+  yearly: number;
   messagesPerMonth: number;
   assistants: number;
   documents: number;
@@ -14,31 +26,68 @@ export type Plan = {
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
-    name: "Starter",
-    price: "$0",
+    name: "Free",
+    tagline: "Try it with one client",
+    monthly: 0,
+    yearly: 0,
     messagesPerMonth: 100,
     assistants: 1,
     documents: 10,
     whiteLabel: false,
-    features: ["1 assistant", "100 AI messages / month", "10 knowledge-base sources", "Embeddable widget", "Conversation history"],
+    features: ["1 AI character", "100 AI messages / month", "10 knowledge sources", "Embeddable website widget", "Conversation inbox"],
   },
-  pro: {
-    id: "pro",
+  growth: {
+    id: "growth",
+    name: "Growth",
+    tagline: "For freelancers and small agencies",
+    monthly: 1499,
+    yearly: 14990,
+    messagesPerMonth: 1500,
+    assistants: 5,
+    documents: 100,
+    whiteLabel: false,
+    features: ["5 AI characters", "1,500 AI messages / month", "100 knowledge sources", "Custom avatar, colours & personality", "Saved prompts library"],
+  },
+  agency: {
+    id: "agency",
     name: "Agency",
-    price: "$49",
-    messagesPerMonth: 5000,
+    tagline: "Resell under your own brand",
+    monthly: 3999,
+    yearly: 39990,
+    messagesPerMonth: 6000,
     assistants: 25,
     documents: 500,
     whiteLabel: true,
     features: [
-      "25 client assistants",
-      "5,000 AI messages / month",
-      "500 knowledge-base sources",
-      "Full white-label (remove Filewell branding)",
-      "Custom colors, logo & name per client",
-      "Admin conversation inbox",
+      "25 AI characters",
+      "6,000 AI messages / month",
+      "500 knowledge sources",
+      "Full white-label (no Filewell branding)",
+      "Everything in Growth",
     ],
   },
 };
 
-export const planFor = (id: string | null | undefined): Plan => PLANS[(id as PlanId) in PLANS ? (id as PlanId) : "free"];
+export const PAID_PLANS: PlanId[] = ["growth", "agency"];
+
+/** Accepts legacy "pro" (pre-INR) as Agency. */
+export const planFor = (id: string | null | undefined): Plan => {
+  if (id === "pro") return PLANS.agency;
+  return PLANS[(id && id in PLANS ? id : "free") as PlanId];
+};
+
+export const isPaidPlan = (id: string | null | undefined) => planFor(id).id !== "free";
+
+export const priceFor = (plan: Plan, cycle: Cycle) => (cycle === "yearly" ? plan.yearly : plan.monthly);
+
+/** Amount actually charged, including GST, in rupees (2 decimals). */
+export const withGst = (rupees: number) => Math.round(rupees * (1 + GST_RATE) * 100) / 100;
+
+/** Amount in paise (what Razorpay expects). */
+export const toPaise = (rupees: number) => Math.round(rupees * 100);
+
+const inr0 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const inr2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** ₹1,499 — whole rupees use no decimals, otherwise two. */
+export const formatINR = (rupees: number) => (Number.isInteger(rupees) ? inr0 : inr2).format(rupees);

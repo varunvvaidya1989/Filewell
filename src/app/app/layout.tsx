@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         name={user.name}
         isAdmin={user.role === "admin"}
         planName={planFor(user.plan).name}
-        paid={user.plan === "pro"}
+        paid={planFor(user.plan).id === "agency"}
         usage={{ messages: usage.messages, messageLimit: usage.messageLimit }}
       />
       <main className="lg:pl-64">{children}</main>

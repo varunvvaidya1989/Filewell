@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getOwnedAssistant } from "@/lib/assistants";
-import { appUrl } from "@/lib/stripe";
+import { appUrl } from "@/lib/config";
 import { EmbedControls } from "@/components/EmbedControls";
 
 export default async function EmbedPage({ params }: { params: Promise<{ id: string }> }) {

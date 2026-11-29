@@ -15,7 +15,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const stat = (sql: string, ...a: unknown[]) => (conn.prepare(sql).get(...a) as { n: number }).n;
   const stats = [
     ["Users", stat("SELECT COUNT(*) n FROM users")],
-    ["Paying (Agency)", stat("SELECT COUNT(*) n FROM users WHERE plan = 'pro'")],
+    ["Paying customers", stat("SELECT COUNT(*) n FROM users WHERE plan IN ('growth', 'agency', 'pro')")],
     ["Assistants", stat("SELECT COUNT(*) n FROM assistants")],
     ["Conversations", stat("SELECT COUNT(*) n FROM conversations")],
     ["AI messages (month)", stat("SELECT COUNT(*) n FROM usage_events WHERE month = ?", month)],
@@ -101,7 +101,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <div className="font-medium">{u.name || "—"} {u.role === "admin" && <Badge tone="amber">admin</Badge>}</div>
                     <div className="text-xs text-slate-500">{u.email}</div>
                   </td>
-                  <td className="px-4"><Badge tone={u.plan === "pro" ? "brand" : "slate"}>{planFor(u.plan).name}</Badge></td>
+                  <td className="px-4"><Badge tone={planFor(u.plan).id === "free" ? "slate" : "brand"}>{planFor(u.plan).name}</Badge></td>
                   <td className="px-4 tabular-nums">{u.assistants}</td>
                   <td className="px-4 tabular-nums">{u.msgs} / {planFor(u.plan).messagesPerMonth}</td>
                   <td className="px-4 text-slate-500 whitespace-nowrap">{fmtDate(u.created_at)}</td>
