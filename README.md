@@ -18,6 +18,7 @@ Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude 
 | **Widget** | A `<script>` chat bubble, an inline `<iframe>`, or a hosted share link. Each one carries the client's name, logo and colour. You can rotate its public key or switch it off |
 | **White-label** | The Agency plan removes the "Powered by Filewell" line |
 | **WhatsApp channel** | Connect a client's WhatsApp Business number (Meta WhatsApp Cloud API) so their character answers WhatsApp messages from the same knowledge base. Each assistant gets its own webhook, credentials are stored encrypted, and WhatsApp chats appear in the inbox. Growth and Agency plans |
+| **Analytics** | Account dashboard (`/app/analytics`) for the last 7, 30 or 90 days, for all assistants or one. Shows conversations, customer questions, people helped, the share of replies answered from the knowledge base, and after-hours questions (outside Mon–Sat 9am–6pm IST), each compared with the previous period. Also includes questions per day by channel (with a table view), a busiest-hours heatmap, a per-assistant table, and a knowledge-gaps list of recent questions answered without any source. Playground tests are excluded and times are in IST |
 | **Inbox** | Each assistant has a conversation inbox covering the widget and the playground |
 | **Admin** | An `/admin` page with instance stats, every user with plan and usage, and searchable conversations across all accounts |
 | **Plans and limits** | Monthly message, assistant and knowledge-source limits per plan, checked on the server |

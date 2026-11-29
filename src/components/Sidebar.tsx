@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bot, CreditCard, LogOut, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
+import { BarChart3, Bot, CreditCard, LogOut, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
 import { Logo, Meter, cx } from "./ui";
 
 export function Sidebar(props: {
@@ -18,6 +18,7 @@ export function Sidebar(props: {
   const [open, setOpen] = useState(false);
   const nav = [
     { href: "/app", label: "Assistants", icon: Bot, active: path === "/app" || path.startsWith("/app/a/") },
+    { href: "/app/analytics", label: "Analytics", icon: BarChart3, active: path.startsWith("/app/analytics") },
     { href: "/app/prompts", label: "Saved prompts", icon: Sparkles, active: path.startsWith("/app/prompts") },
     { href: "/app/billing", label: "Plan & billing", icon: CreditCard, active: path.startsWith("/app/billing") },
     ...(props.isAdmin ? [{ href: "/admin", label: "Admin", icon: ShieldCheck, active: path.startsWith("/admin") }] : []),
