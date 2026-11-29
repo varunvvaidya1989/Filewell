@@ -1,0 +1,24 @@
+import { Sidebar } from "@/components/Sidebar";
+import { requireUser } from "@/lib/auth";
+import { planFor } from "@/lib/plans";
+import { usageFor } from "@/lib/usage";
+
+export const dynamic = "force-dynamic";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  const usage = usageFor(user);
+  return (
+    <div className="min-h-screen bg-slate-50/50">
+      <Sidebar
+        email={user.email}
+        name={user.name}
+        isAdmin={user.role === "admin"}
+        planName={planFor(user.plan).name}
+        paid={user.plan === "pro"}
+        usage={{ messages: usage.messages, messageLimit: usage.messageLimit }}
+      />
+      <main className="lg:pl-64">{children}</main>
+    </div>
+  );
+}

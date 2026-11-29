@@ -1,0 +1,262 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, BookOpen, Square, Sparkles, ChevronDown } from "lucide-react";
+import { streamChat } from "@/lib/client";
+import { Markdown } from "./Markdown";
+import { cx } from "./ui";
+
+export type UIMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources?: { documentId?: string; title: string; content?: string }[];
+  error?: boolean;
+};
+
+export type PromptOption = { id: string; title: string; content: string };
+
+export function ChatPanel(props: {
+  endpoint: string;
+  conversationId: string | null;
+  initialMessages: UIMessage[];
+  extraBody?: Record<string, unknown>;
+  welcome?: string;
+  brandColor?: string;
+  prompts?: PromptOption[];
+  compact?: boolean;
+  onConversation?: (id: string) => void;
+  onTurnComplete?: () => void;
+}) {
+  const color = props.brandColor || "#4f46e5";
+  const [messages, setMessages] = useState<UIMessage[]>(props.initialMessages);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(false);
+  const [showPrompts, setShowPrompts] = useState(false);
+  const convRef = useRef<string | null>(props.conversationId);
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [messages]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  function autosize() {
+    const ta = taRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 200) + "px";
+  }
+
+  async function send(text: string) {
+    const message = text.trim();
+    if (!message || busy) return;
+    setInput("");
+    requestAnimationFrame(autosize);
+    const asstId = `a${Date.now()}`;
+    setMessages((m) => [...m, { id: `u${Date.now()}`, role: "user", content: message }, { id: asstId, role: "assistant", content: "" }]);
+    setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const patch = (fn: (m: UIMessage) => UIMessage) => setMessages((ms) => ms.map((m) => (m.id === asstId ? fn(m) : m)));
+    try {
+      for await (const ev of streamChat(props.endpoint, { ...props.extraBody, conversationId: convRef.current, message }, ctrl.signal)) {
+        if (ev.type === "meta") {
+          setDemo(ev.demo);
+          if (convRef.current !== ev.conversationId) {
+            convRef.current = ev.conversationId;
+            props.onConversation?.(ev.conversationId);
+          }
+          patch((m) => ({ ...m, sources: ev.sources }));
+        } else if (ev.type === "text") patch((m) => ({ ...m, content: m.content + ev.text }));
+        else if (ev.type === "error") patch((m) => ({ ...m, content: m.content || ev.error, error: !m.content }));
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") patch((m) => ({ ...m, content: m.content || "Connection lost. Please try again.", error: !m.content }));
+    } finally {
+      setBusy(false);
+      abortRef.current = null;
+      props.onTurnComplete?.();
+      taRef.current?.focus();
+    }
+  }
+
+  const last = messages[messages.length - 1];
+  const waiting = busy && last?.role === "assistant" && !last.content;
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <div ref={scrollRef} className={cx("flex-1 overflow-y-auto", props.compact ? "px-4 py-4" : "px-4 sm:px-8 py-6")}>
+        <div className={cx("mx-auto space-y-5", !props.compact && "max-w-3xl")}>
+          {props.welcome && (
+            <Bubble role="assistant" color={color}>
+              <Markdown>{props.welcome}</Markdown>
+            </Bubble>
+          )}
+          {messages.map((m) => (
+            <Bubble key={m.id} role={m.role} color={color} error={m.error}>
+              {m.role === "assistant" ? (
+                m.content ? (
+                  <>
+                    <Markdown>{m.content}</Markdown>
+                    {!!m.sources?.length && <Sources sources={m.sources} />}
+                  </>
+                ) : waiting && m.id === last.id ? (
+                  <span className="inline-flex gap-1 py-1" aria-label="Thinking">
+                    <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                    <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                    <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                  </span>
+                ) : null
+              ) : (
+                <p className="text-sm whitespace-pre-wrap">{m.content}</p>
+              )}
+            </Bubble>
+          ))}
+        </div>
+      </div>
+
+      <div className={cx("border-t border-slate-200 bg-white", props.compact ? "p-3" : "px-4 sm:px-8 py-4")}>
+        <div className={cx("mx-auto", !props.compact && "max-w-3xl")}>
+          {demo && !props.compact && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 mb-2">
+              Demo mode: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> for real Claude answers.
+            </p>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
+            className="relative flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100"
+          >
+            {!!props.prompts?.length && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowPrompts((s) => !s)}
+                  className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  title="Insert a saved prompt"
+                >
+                  <Sparkles size={14} /> Prompts <ChevronDown size={12} />
+                </button>
+                {showPrompts && (
+                  <div className="absolute bottom-full left-0 mb-2 w-72 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg z-10">
+                    {props.prompts.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="block w-full text-left px-3 py-2 hover:bg-slate-50 border-b border-slate-100 last:border-0"
+                        onClick={() => {
+                          setInput(p.content);
+                          setShowPrompts(false);
+                          requestAnimationFrame(() => {
+                            autosize();
+                            taRef.current?.focus();
+                          });
+                        }}
+                      >
+                        <div className="text-sm font-medium text-slate-800">{p.title}</div>
+                        <div className="text-xs text-slate-500 truncate">{p.content}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <textarea
+              ref={taRef}
+              value={input}
+              rows={1}
+              onChange={(e) => {
+                setInput(e.target.value);
+                autosize();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send(input);
+                }
+              }}
+              placeholder="Ask a question…"
+              aria-label="Message"
+              className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm focus:outline-none max-h-[200px]"
+            />
+            {busy ? (
+              <button
+                type="button"
+                onClick={() => abortRef.current?.abort()}
+                className="h-9 w-9 shrink-0 rounded-lg bg-slate-800 text-white flex items-center justify-center"
+                aria-label="Stop generating"
+              >
+                <Square size={14} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="h-9 w-9 shrink-0 rounded-lg text-white flex items-center justify-center disabled:opacity-40"
+                style={{ background: color }}
+                aria-label="Send"
+              >
+                <ArrowUp size={18} />
+              </button>
+            )}
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Bubble({ role, color, error, children }: { role: "user" | "assistant"; color: string; error?: boolean; children: React.ReactNode }) {
+  if (role === "user")
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-white shadow-sm" style={{ background: color }}>
+          {children}
+        </div>
+      </div>
+    );
+  return (
+    <div className="flex justify-start">
+      <div
+        className={cx(
+          "max-w-[90%] rounded-2xl rounded-bl-md px-4 py-2.5 border",
+          error ? "bg-red-50 border-red-200 text-red-700" : "bg-slate-50 border-slate-200 text-slate-800",
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Sources({ sources }: { sources: NonNullable<UIMessage["sources"]> }) {
+  const [open, setOpen] = useState(false);
+  const unique = sources.filter((s, i) => sources.findIndex((x) => x.title === s.title) === i);
+  return (
+    <div className="mt-2 pt-2 border-t border-slate-200">
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800">
+        <BookOpen size={12} /> {unique.length} source{unique.length === 1 ? "" : "s"}
+        <ChevronDown size={12} className={cx("transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <ol className="mt-1.5 space-y-1.5">
+          {sources.map((s, i) => (
+            <li key={i} className="text-xs text-slate-600">
+              <span className="font-medium text-slate-800">
+                [{i + 1}] {s.title}
+              </span>
+              {s.content && <p className="line-clamp-2 text-slate-500">{s.content}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}

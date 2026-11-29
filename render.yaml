@@ -1,0 +1,34 @@
+# Render Blueprint — New + > Blueprint, point at this repo.
+services:
+  - type: web
+    name: filewell
+    runtime: docker
+    plan: starter # persistent disks require a paid instance
+    healthCheckPath: /
+    disk:
+      name: filewell-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_PATH
+        value: /data/filewell.db
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-opus-5-5
+      - key: CLAUDE_EFFORT
+        value: medium
+      - key: VOYAGE_API_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_ID
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false

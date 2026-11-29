@@ -1,0 +1,178 @@
+import Database from "better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __filewellDb: Database.Database | undefined;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  plan TEXT NOT NULL DEFAULT 'free',
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistants (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  system_prompt TEXT NOT NULL,
+  welcome_message TEXT NOT NULL DEFAULT 'Hi! How can I help you today?',
+  brand_color TEXT NOT NULL DEFAULT '#4f46e5',
+  brand_name TEXT NOT NULL DEFAULT '',
+  logo_url TEXT NOT NULL DEFAULT '',
+  public_key TEXT NOT NULL UNIQUE,
+  widget_enabled INTEGER NOT NULL DEFAULT 1,
+  hide_branding INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS documents (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  source_type TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'ready',
+  error TEXT,
+  chars INTEGER NOT NULL DEFAULT 0,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  embedder TEXT NOT NULL DEFAULT 'local',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chunks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  assistant_id TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  embedding BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chunks_assistant ON chunks(assistant_id);
+CREATE TABLE IF NOT EXISTS conversations (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  user_id TEXT,
+  source TEXT NOT NULL DEFAULT 'app',
+  visitor_id TEXT,
+  title TEXT NOT NULL DEFAULT 'New conversation',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conv_assistant ON conversations(assistant_id, updated_at);
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  sources TEXT,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS msg_conv ON messages(conversation_id, created_at);
+CREATE TABLE IF NOT EXISTS usage_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  month TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS usage_user_month ON usage_events(user_id, month);
+CREATE TABLE IF NOT EXISTS prompts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`;
+
+export function db(): Database.Database {
+  if (!globalThis.__filewellDb) {
+    const file = process.env.DATABASE_PATH || path.join(process.cwd(), "data", "filewell.db");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const conn = new Database(file);
+    conn.pragma("journal_mode = WAL");
+    conn.pragma("foreign_keys = ON");
+    conn.exec(SCHEMA);
+    globalThis.__filewellDb = conn;
+  }
+  return globalThis.__filewellDb;
+}
+
+export const now = () => Date.now();
+export const currentMonth = () => new Date().toISOString().slice(0, 7);
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  password_hash: string;
+  role: "user" | "admin";
+  plan: "free" | "pro";
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  created_at: number;
+};
+
+export type Assistant = {
+  id: string;
+  user_id: string;
+  name: string;
+  system_prompt: string;
+  welcome_message: string;
+  brand_color: string;
+  brand_name: string;
+  logo_url: string;
+  public_key: string;
+  widget_enabled: number;
+  hide_branding: number;
+  created_at: number;
+};
+
+export type DocumentRow = {
+  id: string;
+  assistant_id: string;
+  title: string;
+  source_type: "file" | "url" | "text";
+  source: string;
+  status: "processing" | "ready" | "error";
+  error: string | null;
+  chars: number;
+  chunk_count: number;
+  embedder: string;
+  created_at: number;
+};
+
+export type Conversation = {
+  id: string;
+  assistant_id: string;
+  user_id: string | null;
+  source: "app" | "widget";
+  visitor_id: string | null;
+  title: string;
+  created_at: number;
+  updated_at: number;
+};
+
+export type Message = {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  created_at: number;
+};
+
+export type SavedPrompt = { id: string; user_id: string; title: string; content: string; created_at: number };
