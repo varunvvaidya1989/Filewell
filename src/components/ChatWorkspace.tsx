@@ -8,7 +8,13 @@ import { cx } from "./ui";
 type Conv = { id: string; title: string; updated_at: number; message_count: number };
 type Msg = { id: string; role: "user" | "assistant"; content: string; sources: string | null };
 
-export function ChatWorkspace(props: { assistantId: string; welcome: string; brandColor: string; prompts: PromptOption[] }) {
+export function ChatWorkspace(props: {
+  assistantId: string;
+  welcome: string;
+  brandColor: string;
+  prompts: PromptOption[];
+  character: { name: string; avatar: string };
+}) {
   const [convs, setConvs] = useState<Conv[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [initial, setInitial] = useState<UIMessage[]>([]);
@@ -111,6 +117,7 @@ export function ChatWorkspace(props: { assistantId: string; welcome: string; bra
           welcome={props.welcome}
           brandColor={props.brandColor}
           prompts={props.prompts}
+          character={props.character}
           onConversation={(id) => setActiveId(id)}
           onTurnComplete={refresh}
         />

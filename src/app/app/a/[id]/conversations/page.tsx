@@ -6,6 +6,7 @@ import { getOwnedAssistant } from "@/lib/assistants";
 import { db, type Conversation, type Message } from "@/lib/db";
 import { Badge, EmptyState, cx, fmtDate } from "@/components/ui";
 import { Transcript } from "@/components/Transcript";
+import { avatarSrc } from "@/components/CharacterAvatar";
 
 type Row = Conversation & { message_count: number; last_message: string | null };
 
@@ -80,7 +81,7 @@ export default async function InboxPage({
                 Started {fmtDate(selected.created_at)} · {selected.source === "widget" ? `Visitor ${selected.visitor_id?.slice(0, 8)}` : "Dashboard playground"}
               </p>
             </div>
-            <Transcript messages={messages} color={a.brand_color} />
+            <Transcript messages={messages} color={a.brand_color} avatar={avatarSrc(a)} />
           </div>
         ) : (
           <EmptyState icon={<Inbox size={30} />} title="No conversations yet">

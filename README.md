@@ -11,6 +11,7 @@ Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude 
 | Area | What you get |
 | --- | --- |
 | **Chat** | Streaming responses from Claude, Markdown rendering, a stop button, and multi-conversation history (rename and delete) per assistant |
+| **Characters** | Every assistant gets its own character: a name unique within the account (with a suggest button), a role, one of five personality styles, and a generated illustrated avatar (shuffle for a new look, or use your own image). The character greets visitors from the website launcher, appears in the widget and chat, and Claude answers in character |
 | **Persona** | An editable system prompt per assistant, a welcome message, and the option to load a system prompt from your saved prompts |
 | **Knowledge base (RAG)** | Upload PDF, TXT, MD, CSV, JSON or HTML files (up to 10 MB), import public URLs, or paste text. Sources are chunked, embedded and retrieved for every question, and answers cite them as `[1]`, `[2]` |
 | **Saved prompts** | A reusable prompt library you can insert into any chat from the input bar |

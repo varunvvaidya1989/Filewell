@@ -7,16 +7,17 @@ import {
   FileText,
   Globe,
   Inbox,
-  Layers,
   MessagesSquare,
   Palette,
   ShieldCheck,
+  Smile,
   Sparkles,
   Zap,
 } from "lucide-react";
 import { ButtonLink, Logo } from "@/components/ui";
 import { PLANS } from "@/lib/plans";
 import { currentUser } from "@/lib/auth";
+import { avatarDataUri } from "@/lib/character";
 
 export default async function Landing() {
   const user = await currentUser();
@@ -58,8 +59,8 @@ export default async function Landing() {
               Your clients&apos; knowledge, <span className="bg-gradient-to-r from-brand-600 to-purple-500 bg-clip-text text-transparent">answered by AI</span> — under your brand.
             </h1>
             <p className="mt-5 text-lg text-slate-600 max-w-xl">
-              Filewell lets you spin up a branded AI assistant for every client in minutes. Upload their docs and web pages, tune the
-              personality, and drop a chat widget on their site. You keep the relationship — and the recurring revenue.
+              Give every client their own AI character — a unique name, face and personality — trained on their docs and web pages.
+              Drop it on their site with one line of code. You keep the relationship — and the recurring revenue.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href={user ? "/app" : "/signup"} className="px-5 py-2.5 text-base">
@@ -99,11 +100,11 @@ export default async function Landing() {
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[
             { icon: BookOpen, title: "Knowledge bases (RAG)", body: "Upload PDFs, docs and URLs. Filewell chunks, embeds and retrieves the right passages so answers stay grounded and cited." },
-            { icon: MessagesSquare, title: "Streaming chat", body: "Fast, token-by-token responses powered by Claude, with multi-conversation history for every assistant." },
+            { icon: Smile, title: "A character for every client", body: "Each assistant gets its own name, illustrated avatar and personality — Ava for the dentist, Milo for the gym — so visitors remember who helped them." },
+            { icon: MessagesSquare, title: "Streaming chat", body: "Fast, token-by-token responses powered by Claude, with conversation history and a library of saved prompts." },
             { icon: Palette, title: "White-label branding", body: "Per-client name, logo, colors and welcome message. Remove Filewell branding entirely on the Agency plan." },
             { icon: Code2, title: "Embeddable widget", body: "Paste one script tag on any site — WordPress, Webflow, Shopify — or share a hosted chat link." },
             { icon: Inbox, title: "Conversation inbox", body: "Read every conversation your assistants have, spot gaps in the knowledge base and prove value to clients." },
-            { icon: Layers, title: "Saved prompts & personas", body: "Edit each assistant's system prompt and keep a library of reusable prompts for your team." },
           ].map((f) => (
             <div key={f.title} className="rounded-xl border border-slate-200 p-6 hover:shadow-md hover:border-slate-300 transition bg-white">
               <div className="h-10 w-10 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
@@ -123,7 +124,7 @@ export default async function Landing() {
           <div className="mt-12 grid md:grid-cols-3 gap-8">
             {[
               { icon: FileText, n: "01", t: "Feed it knowledge", d: "Drop in the client's FAQs, policies, product sheets or website URLs. We index everything automatically." },
-              { icon: Palette, n: "02", t: "Make it theirs", d: "Set the persona and system prompt, pick brand colors and a logo, and test it in the built-in playground." },
+              { icon: Smile, n: "02", t: "Give it a character", d: "Pick a unique name, a generated avatar and a personality, set brand colors, and test it in the built-in playground." },
               { icon: Globe, n: "03", t: "Deploy & bill", d: "Embed the widget on their site or share a link. Monitor conversations and charge a monthly retainer." },
             ].map((s) => (
               <div key={s.n} className="rounded-xl border border-white/10 bg-white/5 p-6">
@@ -232,10 +233,11 @@ function HeroMock() {
       <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-brand-100 to-purple-100 blur-2xl opacity-70" />
       <div className="rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: "#0e7490" }}>
-          <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center text-sm font-semibold">B</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={avatarDataUri(HERO_SEED, "#0e7490")} alt="" className="h-10 w-10 rounded-full bg-white ring-2 ring-white/40" />
           <div>
-            <div className="text-sm font-semibold">Bloom Dental Assistant</div>
-            <div className="text-xs text-white/70">Typically replies instantly</div>
+            <div className="text-sm font-semibold">Ava</div>
+            <div className="text-xs text-white/75">Front-desk assistant · Bloom Dental</div>
           </div>
         </div>
         <div className="p-4 space-y-3 bg-white text-sm">
@@ -244,12 +246,16 @@ function HeroMock() {
               Do you take Delta Dental insurance?
             </div>
           </div>
+          <div className="flex items-end gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={avatarDataUri(HERO_SEED, "#0e7490")} alt="" className="h-7 w-7 rounded-full shrink-0" />
           <div className="rounded-2xl rounded-bl-md px-3.5 py-2 bg-slate-50 border border-slate-200 max-w-[90%] text-slate-800">
             Yes! Bloom Dental is in-network with Delta Dental PPO and Premier plans [1]. For your first visit, bring your member ID card and
             we&apos;ll verify coverage before treatment [2].
             <div className="mt-2 pt-2 border-t border-slate-200 text-xs text-slate-500 flex items-center gap-1">
               <BookOpen size={11} /> 2 sources · insurance-policy.pdf, bloomdental.com/new-patients
             </div>
+          </div>
           </div>
           <div className="flex justify-end">
             <div className="rounded-2xl rounded-br-md px-3.5 py-2 text-white max-w-[80%]" style={{ background: "#0e7490" }}>
@@ -263,9 +269,11 @@ function HeroMock() {
           </div>
         </div>
         <div className="border-t border-slate-200 p-3">
-          <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400">Ask a question…</div>
+          <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400">Message Ava…</div>
         </div>
       </div>
     </div>
   );
 }
+
+const HERO_SEED = "seed31676";

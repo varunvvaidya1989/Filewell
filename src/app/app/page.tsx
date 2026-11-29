@@ -5,6 +5,7 @@ import { listAssistants } from "@/lib/assistants";
 import { usageFor } from "@/lib/usage";
 import { Card, EmptyState, Meter, PageHeader } from "@/components/ui";
 import { NewAssistant } from "@/components/NewAssistant";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
 
 export const metadata = { title: "Assistants" };
 
@@ -33,17 +34,12 @@ export default async function Dashboard() {
             <Link key={a.id} href={`/app/a/${a.id}`} className="group">
               <Card className="p-5 h-full transition group-hover:shadow-md group-hover:border-slate-300">
                 <div className="flex items-center gap-3">
-                  {a.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={a.logo_url} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                  ) : (
-                    <div className="h-10 w-10 rounded-lg text-white flex items-center justify-center font-semibold" style={{ background: a.brand_color }}>
-                      {a.name[0]?.toUpperCase()}
-                    </div>
-                  )}
+                  <CharacterAvatar seed={a.avatar_seed} color={a.brand_color} url={a.logo_url} size={48} online={!!a.widget_enabled} />
                   <div className="min-w-0">
                     <div className="font-semibold truncate group-hover:text-brand-700">{a.name}</div>
-                    <div className="text-xs text-slate-500">{a.widget_enabled ? "Widget live" : "Widget off"}</div>
+                    <div className="text-xs text-slate-500 truncate">
+                      <span className="font-medium text-slate-700">{a.character_name}</span> · {a.widget_enabled ? "widget live" : "widget off"}
+                    </div>
                   </div>
                 </div>
                 <p className="text-sm text-slate-500 mt-3 line-clamp-2">{a.system_prompt}</p>

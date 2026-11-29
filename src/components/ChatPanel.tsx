@@ -25,6 +25,7 @@ export function ChatPanel(props: {
   brandColor?: string;
   prompts?: PromptOption[];
   compact?: boolean;
+  character?: { name: string; avatar: string };
   onConversation?: (id: string) => void;
   onTurnComplete?: () => void;
 }) {
@@ -93,12 +94,12 @@ export function ChatPanel(props: {
       <div ref={scrollRef} className={cx("flex-1 overflow-y-auto", props.compact ? "px-4 py-4" : "px-4 sm:px-8 py-6")}>
         <div className={cx("mx-auto space-y-5", !props.compact && "max-w-3xl")}>
           {props.welcome && (
-            <Bubble role="assistant" color={color}>
+            <Bubble role="assistant" color={color} avatar={props.character?.avatar}>
               <Markdown>{props.welcome}</Markdown>
             </Bubble>
           )}
           {messages.map((m) => (
-            <Bubble key={m.id} role={m.role} color={color} error={m.error}>
+            <Bubble key={m.id} role={m.role} color={color} error={m.error} avatar={props.character?.avatar}>
               {m.role === "assistant" ? (
                 m.content ? (
                   <>
@@ -106,10 +107,13 @@ export function ChatPanel(props: {
                     {!!m.sources?.length && <Sources sources={m.sources} />}
                   </>
                 ) : waiting && m.id === last.id ? (
-                  <span className="inline-flex gap-1 py-1" aria-label="Thinking">
-                    <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
-                    <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
-                    <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                  <span className="inline-flex items-center gap-2 py-1" aria-label="Typing">
+                    <span className="inline-flex gap-1">
+                      <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                      <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                      <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
+                    </span>
+                    {props.character && <span className="text-xs text-slate-400">{props.character.name} is typing…</span>}
                   </span>
                 ) : null
               ) : (
@@ -182,7 +186,7 @@ export function ChatPanel(props: {
                   send(input);
                 }
               }}
-              placeholder="Ask a question…"
+              placeholder={props.character ? `Message ${props.character.name}…` : "Ask a question…"}
               aria-label="Message"
               className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm focus:outline-none max-h-[200px]"
             />
@@ -213,7 +217,19 @@ export function ChatPanel(props: {
   );
 }
 
-function Bubble({ role, color, error, children }: { role: "user" | "assistant"; color: string; error?: boolean; children: React.ReactNode }) {
+function Bubble({
+  role,
+  color,
+  error,
+  avatar,
+  children,
+}: {
+  role: "user" | "assistant";
+  color: string;
+  error?: boolean;
+  avatar?: string;
+  children: React.ReactNode;
+}) {
   if (role === "user")
     return (
       <div className="flex justify-end">
@@ -223,10 +239,12 @@ function Bubble({ role, color, error, children }: { role: "user" | "assistant"; 
       </div>
     );
   return (
-    <div className="flex justify-start">
+    <div className="flex justify-start items-end gap-2">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {avatar && <img src={avatar} alt="" className="h-7 w-7 rounded-full shrink-0 mb-0.5 bg-white" />}
       <div
         className={cx(
-          "max-w-[90%] rounded-2xl rounded-bl-md px-4 py-2.5 border",
+          "max-w-[88%] rounded-2xl rounded-bl-md px-4 py-2.5 border",
           error ? "bg-red-50 border-red-200 text-red-700" : "bg-slate-50 border-slate-200 text-slate-800",
         )}
       >

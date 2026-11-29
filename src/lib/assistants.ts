@@ -2,6 +2,7 @@ import "server-only";
 import { db, now, type Assistant, type User } from "./db";
 import { newId, newPublicKey } from "./ids";
 import { assertCanCreateAssistant } from "./usage";
+import { pickCharacterName, randomSeed } from "./character";
 
 export const DEFAULT_SYSTEM_PROMPT = `You are a friendly, knowledgeable support assistant for our business.
 Answer customer questions accurately using the knowledge base, keep a warm and professional tone,
@@ -28,13 +29,34 @@ export function getAssistantByPublicKey(key: string): Assistant | null {
   return (db().prepare("SELECT * FROM assistants WHERE public_key = ?").get(key) as Assistant | undefined) || null;
 }
 
+export function characterNamesTaken(userId: string, exceptAssistantId?: string): string[] {
+  return (
+    db().prepare("SELECT character_name FROM assistants WHERE user_id = ? AND id != ?").all(userId, exceptAssistantId || "") as {
+      character_name: string;
+    }[]
+  ).map((r) => r.character_name);
+}
+
 export function createAssistant(user: User, name: string): Assistant {
   assertCanCreateAssistant(user);
   const id = newId("ast");
+  const character = pickCharacterName(characterNamesTaken(user.id));
   db()
     .prepare(
-      "INSERT INTO assistants (id, user_id, name, system_prompt, brand_name, public_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      `INSERT INTO assistants (id, user_id, name, system_prompt, brand_name, public_key, welcome_message, character_name, avatar_seed, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, user.id, name, DEFAULT_SYSTEM_PROMPT, name, newPublicKey(), now());
+    .run(
+      id,
+      user.id,
+      name,
+      DEFAULT_SYSTEM_PROMPT,
+      name,
+      newPublicKey(),
+      `Hi, I'm ${character}! 👋 How can I help you today?`,
+      character,
+      randomSeed(),
+      now(),
+    );
   return db().prepare("SELECT * FROM assistants WHERE id = ?").get(id) as Assistant;
 }

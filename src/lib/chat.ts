@@ -5,6 +5,7 @@ import { newId } from "./ids";
 import { retrieve, formatContext, type Source } from "./rag";
 import { llmConfigured, streamChat, type ChatTurn } from "./llm";
 import { assertCanSendMessage, recordMessageUsage } from "./usage";
+import { characterPrompt } from "./character";
 
 export type StreamEvent =
   | { type: "meta"; conversationId: string; sources: Pick<Source, "documentId" | "title" | "content">[]; demo: boolean }
@@ -38,14 +39,15 @@ export function getOrCreateConversation(opts: {
   return conn.prepare("SELECT * FROM conversations WHERE id = ?").get(id) as Conversation;
 }
 
-function demoAnswer(question: string, sources: Source[]): string {
+function demoAnswer(question: string, sources: Source[], name: string): string {
+  const hi = `Hi, I'm ${name}! `;
   if (!sources.length)
-    return `**Demo mode** — no \`ANTHROPIC_API_KEY\` is configured, so this is a placeholder reply.\n\nYou asked: _"${question}"_\n\nI couldn't find anything relevant in this assistant's knowledge base. Add documents or URLs on the **Knowledge** tab, then set \`ANTHROPIC_API_KEY\` in \`.env\` to get real answers from Claude.`;
+    return `${hi}**Demo mode** — no \`ANTHROPIC_API_KEY\` is configured, so this is a placeholder reply.\n\nYou asked: _"${question}"_\n\nI couldn't find anything relevant in this assistant's knowledge base. Add documents or URLs on the **Knowledge** tab, then set \`ANTHROPIC_API_KEY\` in \`.env\` to get real answers from Claude.`;
   const bullets = sources
     .slice(0, 3)
     .map((s, i) => `- [${i + 1}] **${s.title}** — ${s.content.replace(/\s+/g, " ").slice(0, 220)}…`)
     .join("\n");
-  return `**Demo mode** — no \`ANTHROPIC_API_KEY\` is configured, so here are the most relevant passages retrieved from the knowledge base for _"${question}"_:\n\n${bullets}\n\nSet \`ANTHROPIC_API_KEY\` in \`.env\` and Claude will turn these into a real, cited answer.`;
+  return `${hi}**Demo mode** — no \`ANTHROPIC_API_KEY\` is configured, so here are the most relevant passages retrieved from the knowledge base for _"${question}"_:\n\n${bullets}\n\nSet \`ANTHROPIC_API_KEY\` in \`.env\` and Claude will turn these into a real, cited answer.`;
 }
 
 /** Runs one chat turn and returns an NDJSON stream of StreamEvents. */
@@ -95,7 +97,7 @@ export function runChatTurn(opts: {
         let outputTokens = 0;
 
         if (demo) {
-          const answer = demoAnswer(userText, sources);
+          const answer = demoAnswer(userText, sources, assistant.character_name || "your assistant");
           for (const piece of answer.match(/\S+\s*/g) || []) {
             full += piece;
             send({ type: "text", text: piece });
@@ -107,7 +109,8 @@ export function runChatTurn(opts: {
             ? `<knowledge_base>\n${context}\n</knowledge_base>\n\n${userText}`
             : userText;
           const messages: ChatTurn[] = [...history, { role: "user", content: lastUser }];
-          const stream = streamChat({ system: assistant.system_prompt, messages, signal: abort.signal });
+          const character = characterPrompt({ ...assistant, brand: assistant.brand_name || assistant.name });
+          const stream = streamChat({ character, system: assistant.system_prompt, messages, signal: abort.signal });
           stream.on("text", (delta) => {
             full += delta;
             send({ type: "text", text: delta });

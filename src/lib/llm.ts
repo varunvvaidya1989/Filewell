@@ -26,7 +26,7 @@ Keep answers concise and well formatted with Markdown.`;
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
-export function streamChat(opts: { system: string; messages: ChatTurn[]; signal?: AbortSignal }) {
+export function streamChat(opts: { character: string; system: string; messages: ChatTurn[]; signal?: AbortSignal }) {
   return anthropic().beta.messages.stream(
     {
       model: MODEL(),
@@ -39,6 +39,7 @@ export function streamChat(opts: { system: string; messages: ChatTurn[]; signal?
       cache_control: { type: "ephemeral" },
       system: [
         { type: "text", text: RAG_INSTRUCTIONS },
+        { type: "text", text: opts.character },
         { type: "text", text: opts.system },
       ],
       messages: opts.messages,

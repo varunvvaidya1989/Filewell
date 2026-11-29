@@ -1,12 +1,23 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Lock } from "lucide-react";
+import { Check, Dices, Lock, Shuffle } from "lucide-react";
+import { PERSONALITIES, avatarDataUri, pickCharacterName, randomSeed, type PersonalityId } from "@/lib/character";
 import { api } from "@/lib/client";
 import { Badge, Button, Card, Input, Label, Textarea } from "./ui";
 import type { Assistant } from "@/lib/db";
 
-export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assistant: Assistant; canWhiteLabel: boolean; prompts: { id: string; title: string; content: string }[] }) {
+export function AssistantSettings({
+  assistant,
+  canWhiteLabel,
+  prompts,
+  takenNames,
+}: {
+  assistant: Assistant;
+  canWhiteLabel: boolean;
+  prompts: { id: string; title: string; content: string }[];
+  takenNames: string[];
+}) {
   const router = useRouter();
   const [f, setF] = useState({
     name: assistant.name,
@@ -16,7 +27,13 @@ export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assis
     brand_color: assistant.brand_color,
     logo_url: assistant.logo_url,
     hide_branding: !!assistant.hide_branding,
+    character_name: assistant.character_name,
+    character_role: assistant.character_role,
+    personality: assistant.personality,
+    avatar_seed: assistant.avatar_seed,
   });
+  const avatar = f.logo_url || avatarDataUri(f.avatar_seed, f.brand_color);
+  const nameTaken = takenNames.some((n) => n.toLowerCase() === f.character_name.trim().toLowerCase());
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +66,68 @@ export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assis
   return (
     <form onSubmit={save} className="p-4 sm:p-8 max-w-6xl w-full mx-auto grid lg:grid-cols-[1fr_340px] gap-6 items-start">
       <div className="space-y-6">
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Character</h2>
+            <span className="text-xs text-slate-500">The face and name visitors chat with</span>
+          </div>
+          <div className="mt-4 flex flex-col sm:flex-row gap-6">
+            <div className="flex flex-col items-center gap-2 shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={avatar} alt="" className="h-28 w-28 rounded-full bg-white ring-4 ring-slate-100 object-cover" />
+              <Button type="button" variant="secondary" className="text-xs px-2.5 py-1.5" disabled={!!f.logo_url} onClick={() => set("avatar_seed", randomSeed())}>
+                <Shuffle size={13} /> New look
+              </Button>
+            </div>
+            <div className="flex-1 space-y-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <label className="block">
+                  <Label hint="Unique across your assistants.">Character name</Label>
+                  <div className="flex gap-2">
+                    <Input value={f.character_name} onChange={(e) => set("character_name", e.target.value)} required maxLength={40} />
+                    <button
+                      type="button"
+                      title="Suggest a unique name"
+                      aria-label="Suggest a unique name"
+                      onClick={() => set("character_name", pickCharacterName([...takenNames, f.character_name]))}
+                      className="shrink-0 rounded-lg border border-slate-200 px-2.5 text-slate-600 hover:bg-slate-50"
+                    >
+                      <Dices size={16} />
+                    </button>
+                  </div>
+                  {nameTaken && <p className="text-xs text-red-600 mt-1">Another assistant already uses this name.</p>}
+                </label>
+                <label className="block">
+                  <Label hint="e.g. front-desk assistant, membership guide">Role</Label>
+                  <Input value={f.character_role} onChange={(e) => set("character_role", e.target.value)} maxLength={60} />
+                </label>
+              </div>
+              <div>
+                <Label hint="Shapes the tone of every reply.">Personality</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(Object.keys(PERSONALITIES) as PersonalityId[]).map((id) => (
+                    <button
+                      type="button"
+                      key={id}
+                      onClick={() => set("personality", id)}
+                      className={`text-left rounded-lg border px-3 py-2 transition ${
+                        f.personality === id ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="text-sm font-medium">{PERSONALITIES[id].label}</div>
+                      <div className="text-xs text-slate-500">{PERSONALITIES[id].blurb}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="block">
+                <Label hint="Optional: use your own image (square PNG/SVG URL) instead of the generated portrait.">Custom avatar image</Label>
+                <Input type="url" value={f.logo_url} onChange={(e) => set("logo_url", e.target.value)} placeholder="https://…/avatar.png" />
+              </label>
+            </div>
+          </div>
+        </Card>
+
         <Card className="p-5 space-y-4">
           <h2 className="font-semibold">Persona</h2>
           <label className="block">
@@ -89,7 +168,7 @@ export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assis
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="block">
-              <Label hint="Shown in the widget header.">Display name</Label>
+              <Label hint="Business name shown under the character.">Brand name</Label>
               <Input value={f.brand_name} onChange={(e) => set("brand_name", e.target.value)} maxLength={80} placeholder={f.name} />
             </label>
             <label className="block">
@@ -100,10 +179,6 @@ export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assis
               </div>
             </label>
           </div>
-          <label className="block">
-            <Label hint="Square image URL (PNG/SVG).">Logo URL</Label>
-            <Input type="url" value={f.logo_url} onChange={(e) => set("logo_url", e.target.value)} placeholder="https://…/logo.png" />
-          </label>
           <label className={`flex items-center gap-3 ${canWhiteLabel ? "" : "opacity-60"}`}>
             <input type="checkbox" disabled={!canWhiteLabel} checked={f.hide_branding} onChange={(e) => set("hide_branding", e.target.checked)} className="h-4 w-4 accent-brand-600" />
             <span className="text-sm">Remove “Powered by Filewell” from the widget</span>
@@ -112,7 +187,7 @@ export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assis
         </Card>
 
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+          <Button type="submit" disabled={saving || nameTaken}>{saving ? "Saving…" : "Save changes"}</Button>
           {saved && <span className="text-sm text-emerald-600 flex items-center gap-1"><Check size={15} /> Saved</span>}
           {error && <span className="text-sm text-red-600">{error}</span>}
         </div>
@@ -128,22 +203,25 @@ export function AssistantSettings({ assistant, canWhiteLabel, prompts }: { assis
         <p className="text-xs font-medium text-slate-500 mb-2 uppercase tracking-wide">Widget preview</p>
         <div className="rounded-2xl border border-slate-200 bg-white shadow-lg overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: f.brand_color }}>
-            {f.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={f.logo_url} alt="" className="h-8 w-8 rounded-full object-cover bg-white" />
-            ) : (
-              <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center text-sm font-semibold">{(f.brand_name || f.name)[0]?.toUpperCase()}</div>
-            )}
-            <div className="text-sm font-semibold truncate">{f.brand_name || f.name}</div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={avatar} alt="" className="h-9 w-9 rounded-full object-cover bg-white ring-2 ring-white/40" />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold truncate">{f.character_name || "Your character"}</div>
+              <div className="text-xs text-white/80 truncate">{f.brand_name || f.name}</div>
+            </div>
           </div>
           <div className="p-4 space-y-3 text-sm min-h-48">
-            <div className="rounded-2xl rounded-bl-md px-3.5 py-2 bg-slate-50 border border-slate-200 max-w-[90%]">{f.welcome_message || "Hi! How can I help?"}</div>
+            <div className="flex items-end gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={avatar} alt="" className="h-7 w-7 rounded-full shrink-0" />
+              <div className="rounded-2xl rounded-bl-md px-3.5 py-2 bg-slate-50 border border-slate-200 max-w-[85%]">{f.welcome_message || "Hi! How can I help?"}</div>
+            </div>
             <div className="flex justify-end">
               <div className="rounded-2xl rounded-br-md px-3.5 py-2 text-white max-w-[80%]" style={{ background: f.brand_color }}>What are your opening hours?</div>
             </div>
           </div>
           <div className="border-t border-slate-200 p-3">
-            <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400">Ask a question…</div>
+            <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400">Message {f.character_name || "us"}…</div>
             {!f.hide_branding && <p className="text-[10px] text-center text-slate-400 mt-2">Powered by Filewell</p>}
           </div>
         </div>

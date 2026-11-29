@@ -3,12 +3,13 @@ import { getAssistantByPublicKey } from "@/lib/assistants";
 import { getUserById } from "@/lib/auth";
 import { planFor } from "@/lib/plans";
 import { WidgetChat } from "@/components/WidgetChat";
+import { avatarSrc } from "@/components/CharacterAvatar";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
   const a = getAssistantByPublicKey((await params).key);
-  return { title: { absolute: a ? a.brand_name || a.name : "Chat" }, robots: { index: false } };
+  return { title: { absolute: a ? `Chat with ${a.character_name} · ${a.brand_name || a.name}` : "Chat" }, robots: { index: false } };
 }
 
 export default async function WidgetPage({ params }: { params: Promise<{ key: string }> }) {
@@ -21,8 +22,10 @@ export default async function WidgetPage({ params }: { params: Promise<{ key: st
   return (
     <WidgetChat
       publicKey={a.public_key}
-      name={a.brand_name || a.name}
-      logoUrl={a.logo_url}
+      brand={a.brand_name || a.name}
+      characterName={a.character_name}
+      role={a.character_role}
+      avatar={avatarSrc(a)}
       color={a.brand_color}
       welcome={a.welcome_message}
       showBranding={showBranding}

@@ -4,6 +4,8 @@ import { ChevronLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getOwnedAssistant } from "@/lib/assistants";
 import { AssistantTabs } from "@/components/AssistantTabs";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
+import { personalityFor } from "@/lib/character";
 
 export default async function AssistantLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,10 +19,13 @@ export default async function AssistantLayout({ children, params }: { children: 
           <ChevronLeft size={14} /> All assistants
         </Link>
         <div className="flex items-center gap-3 mt-2 mb-3">
-          <div className="h-9 w-9 rounded-lg text-white flex items-center justify-center font-semibold" style={{ background: a.brand_color }}>
-            {a.name[0]?.toUpperCase()}
+          <CharacterAvatar seed={a.avatar_seed} color={a.brand_color} url={a.logo_url} size={44} online={!!a.widget_enabled} />
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight leading-tight">{a.name}</h1>
+            <p className="text-xs text-slate-500">
+              Played by <span className="font-medium text-slate-700">{a.character_name}</span> · {personalityFor(a.personality).label} {a.character_role}
+            </p>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">{a.name}</h1>
         </div>
         <AssistantTabs id={a.id} />
       </div>

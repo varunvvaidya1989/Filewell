@@ -104,9 +104,29 @@ export function db(): Database.Database {
     conn.pragma("journal_mode = WAL");
     conn.pragma("foreign_keys = ON");
     conn.exec(SCHEMA);
+    migrate(conn);
     globalThis.__filewellDb = conn;
   }
   return globalThis.__filewellDb;
+}
+
+/** Additive migrations for databases created by earlier versions. */
+function migrate(conn: Database.Database) {
+  const cols = new Set((conn.prepare("PRAGMA table_info(assistants)").all() as { name: string }[]).map((c) => c.name));
+  const add = (name: string, ddl: string) => {
+    if (!cols.has(name)) conn.exec(`ALTER TABLE assistants ADD COLUMN ${name} ${ddl}`);
+  };
+  add("character_name", "TEXT NOT NULL DEFAULT ''");
+  add("character_role", "TEXT NOT NULL DEFAULT 'virtual assistant'");
+  add("personality", "TEXT NOT NULL DEFAULT 'friendly'");
+  add("avatar_seed", "TEXT NOT NULL DEFAULT ''");
+  // Backfill characters for assistants created before characters existed.
+  const missing = conn.prepare("SELECT id, user_id FROM assistants WHERE character_name = '' OR avatar_seed = ''").all() as { id: string; user_id: string }[];
+  if (missing.length) {
+    const names = ["Ava", "Milo", "Luna", "Theo", "Iris", "Felix", "Nova", "Oscar", "Hazel", "Leo"];
+    const upd = conn.prepare("UPDATE assistants SET character_name = ?, avatar_seed = ? WHERE id = ?");
+    missing.forEach((a, i) => upd.run(names[i % names.length] + (i >= names.length ? ` ${Math.floor(i / names.length) + 1}` : ""), Math.random().toString(36).slice(2, 10), a.id));
+  }
 }
 
 export const now = () => Date.now();
@@ -136,6 +156,10 @@ export type Assistant = {
   public_key: string;
   widget_enabled: number;
   hide_branding: number;
+  character_name: string;
+  character_role: string;
+  personality: string;
+  avatar_seed: string;
   created_at: number;
 };
 
