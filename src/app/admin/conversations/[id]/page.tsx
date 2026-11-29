@@ -26,7 +26,7 @@ export default async function AdminConversation({ params }: { params: Promise<{ 
           <span>Assistant: {c.assistant} ({c.character_name})</span>
           <span>Owner: {c.owner}</span>
           <span>Started {fmtDate(c.created_at)}</span>
-          <Badge tone={c.source === "widget" ? "brand" : "slate"}>{c.source}</Badge>
+          <Badge tone={c.source === "widget" ? "brand" : c.source === "whatsapp" ? "green" : "slate"}>{c.source}</Badge>
         </div>
       </Card>
       <Transcript messages={messages} color={c.brand_color} avatar={avatarSrc(c)} />

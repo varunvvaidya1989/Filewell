@@ -4,6 +4,7 @@ import { getUserById } from "@/lib/auth";
 import { planFor } from "@/lib/plans";
 import { WidgetChat } from "@/components/WidgetChat";
 import { avatarSrc } from "@/components/CharacterAvatar";
+import { channelForAssistant } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export default async function WidgetPage({ params }: { params: Promise<{ key: st
     return <div className="h-dvh flex items-center justify-center text-sm text-slate-500 p-6 text-center">This assistant isn&apos;t available right now.</div>;
   const owner = getUserById(a.user_id);
   const showBranding = !(a.hide_branding && planFor(owner?.plan).whiteLabel);
+  const wa = channelForAssistant(a.id);
+  const whatsapp = wa?.enabled && wa.display_number && planFor(owner?.plan).whatsapp ? wa.display_number.replace(/[^\d]/g, "") : null;
   return (
     <WidgetChat
       publicKey={a.public_key}
@@ -29,6 +32,7 @@ export default async function WidgetPage({ params }: { params: Promise<{ key: st
       color={a.brand_color}
       welcome={a.welcome_message}
       showBranding={showBranding}
+      whatsapp={whatsapp}
     />
   );
 }

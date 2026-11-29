@@ -59,6 +59,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <select name="source" defaultValue={source} className="rounded-lg border border-slate-200 bg-white text-sm px-2">
               <option value="all">All sources</option>
               <option value="widget">Widget</option>
+              <option value="whatsapp">WhatsApp</option>
               <option value="app">Playground</option>
             </select>
             <input name="q" defaultValue={q} placeholder="Search messages, assistants, owners…" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm w-full sm:w-64 order-first sm:order-none" />
@@ -76,7 +77,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td className="px-4 py-2.5 max-w-xs truncate"><Link href={`/admin/conversations/${c.id}`} className="font-medium text-brand-700 hover:underline">{c.title}</Link></td>
                   <td className="px-4">{c.assistant}</td>
                   <td className="px-4 text-slate-500">{c.owner}</td>
-                  <td className="px-4"><Badge tone={c.source === "widget" ? "brand" : "slate"}>{c.source}</Badge></td>
+                  <td className="px-4"><Badge tone={c.source === "widget" ? "brand" : c.source === "whatsapp" ? "green" : "slate"}>{c.source}</Badge></td>
                   <td className="px-4 tabular-nums">{c.message_count}</td>
                   <td className="px-4 text-slate-500 whitespace-nowrap">{fmtDate(c.updated_at)}</td>
                 </tr>

@@ -20,6 +20,7 @@ export type Plan = {
   assistants: number;
   documents: number;
   whiteLabel: boolean;
+  whatsapp: boolean;
   features: string[];
 };
 
@@ -34,6 +35,7 @@ export const PLANS: Record<PlanId, Plan> = {
     assistants: 1,
     documents: 10,
     whiteLabel: false,
+    whatsapp: false,
     features: ["1 AI character", "100 AI messages / month", "10 knowledge sources", "Embeddable website widget", "Conversation inbox"],
   },
   growth: {
@@ -46,7 +48,8 @@ export const PLANS: Record<PlanId, Plan> = {
     assistants: 5,
     documents: 100,
     whiteLabel: false,
-    features: ["5 AI characters", "1,500 AI messages / month", "100 knowledge sources", "Custom avatar, colours & personality", "Saved prompts library"],
+    whatsapp: true,
+    features: ["5 AI characters", "1,500 AI messages / month", "100 knowledge sources", "WhatsApp channel for every character", "Custom avatar, colours & personality"],
   },
   agency: {
     id: "agency",
@@ -58,6 +61,7 @@ export const PLANS: Record<PlanId, Plan> = {
     assistants: 25,
     documents: 500,
     whiteLabel: true,
+    whatsapp: true,
     features: [
       "25 AI characters",
       "6,000 AI messages / month",

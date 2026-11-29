@@ -60,7 +60,7 @@ export default async function Landing() {
             </h1>
             <p className="mt-5 text-lg text-slate-600 max-w-xl">
               Give every client their own AI character — a unique name, face and personality — trained on their docs and web pages.
-              Drop it on their site with one line of code. You keep the relationship — and the recurring revenue.
+              Put it on their website and WhatsApp in minutes. You keep the relationship — and the recurring revenue.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href={user ? "/app" : "/signup"} className="px-5 py-2.5 text-base">
@@ -103,7 +103,7 @@ export default async function Landing() {
             { icon: Smile, title: "A character for every client", body: "Each assistant gets its own name, illustrated avatar and personality — Ava for the dentist, Milo for the gym — so visitors remember who helped them." },
             { icon: MessagesSquare, title: "Streaming chat", body: "Fast, token-by-token responses powered by Claude, with conversation history and a library of saved prompts." },
             { icon: Palette, title: "White-label branding", body: "Per-client name, logo, colors and welcome message. Remove Filewell branding entirely on the Agency plan." },
-            { icon: Code2, title: "Embeddable widget", body: "Paste one script tag on any site — WordPress, Webflow, Shopify — or share a hosted chat link." },
+            { icon: Code2, title: "Website + WhatsApp", body: "Paste one script tag on any site — WordPress, Webflow, Shopify — and connect the client's WhatsApp Business number so the same character answers there too." },
             { icon: Inbox, title: "Conversation inbox", body: "Read every conversation your assistants have, spot gaps in the knowledge base and prove value to clients." },
           ].map((f) => (
             <div key={f.title} className="rounded-xl border border-slate-200 p-6 hover:shadow-md hover:border-slate-300 transition bg-white">
@@ -162,6 +162,7 @@ export default async function Landing() {
               ["How do payments and GST work?", "Plans are billed in rupees through Razorpay with UPI Autopay, cards or netbanking. Prices exclude 18% GST, which is added at checkout, and Razorpay emails a receipt for every payment. You can add your business name and GSTIN on the billing page."],
               ["What can I upload?", "PDFs, text, Markdown, CSV, JSON and HTML files up to 10 MB, plus any public web page URL or pasted text."],
               ["Is my clients' data used to train models?", "No. Documents are stored in your Filewell database and only sent to the model as context for the specific question being answered."],
+              ["Can it reply on WhatsApp?", "Yes. On the Growth and Agency plans, connect a client's WhatsApp Business number through Meta's official WhatsApp Cloud API. Their character answers WhatsApp messages from the same knowledge base, and every chat shows up in the inbox."],
               ["How do I put the assistant on a website?", "Copy the one-line script from the Embed tab and paste it before </body>. A chat bubble appears in the corner, styled with your client's brand."],
             ].map(([q, a]) => (
               <details key={q} className="group p-5">

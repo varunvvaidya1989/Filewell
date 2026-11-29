@@ -11,6 +11,7 @@ export function AssistantTabs({ id }: { id: string }) {
     { href: `${base}/knowledge`, label: "Knowledge" },
     { href: `${base}/settings`, label: "Persona & brand" },
     { href: `${base}/embed`, label: "Embed & share" },
+    { href: `${base}/whatsapp`, label: "WhatsApp" },
     { href: `${base}/conversations`, label: "Inbox" },
   ];
   return (

@@ -17,6 +17,7 @@ Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude 
 | **Saved prompts** | A reusable prompt library you can insert into any chat from the input bar |
 | **Widget** | A `<script>` chat bubble, an inline `<iframe>`, or a hosted share link. Each one carries the client's name, logo and colour. You can rotate its public key or switch it off |
 | **White-label** | The Agency plan removes the "Powered by Filewell" line |
+| **WhatsApp channel** | Connect a client's WhatsApp Business number (Meta WhatsApp Cloud API) so their character answers WhatsApp messages from the same knowledge base. Each assistant gets its own webhook, credentials are stored encrypted, and WhatsApp chats appear in the inbox. Growth and Agency plans |
 | **Inbox** | Each assistant has a conversation inbox covering the widget and the playground |
 | **Admin** | An `/admin` page with instance stats, every user with plan and usage, and searchable conversations across all accounts |
 | **Plans and limits** | Monthly message, assistant and knowledge-source limits per plan, checked on the server |
@@ -35,6 +36,7 @@ Prices are in Indian Rupees and exclude 18% GST. Yearly billing costs 10 months'
 | AI characters (assistants) | 1 | 5 | 25 |
 | AI messages / month | 100 | 1,500 | 6,000 |
 | Knowledge sources | 10 | 100 | 500 |
+| WhatsApp channel | — | ✓ | ✓ |
 | Remove Filewell branding | — | — | ✓ |
 
 Limits are read from `src/lib/plans.ts`. The amount actually charged is the amount of the Razorpay plan, so if you change a price, also create a new Razorpay plan (see below) and update the `RAZORPAY_PLAN_*` variable.
@@ -95,7 +97,7 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `AUTH_SECRET` | **prod** | Long random string used to sign session cookies. Generate one with `openssl rand -base64 32`. Dev falls back to an insecure default |
+| `AUTH_SECRET` | **prod** | Long random string used to sign session cookies and encrypt stored WhatsApp credentials. Generate one with `openssl rand -base64 32`. Changing it logs everyone out and means WhatsApp tokens must be re-entered. Dev falls back to an insecure default |
 | `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://filewell.example.com`. Used in embed snippets |
 | `ANTHROPIC_API_KEY` | for real AI | From https://console.anthropic.com. Without it, the app runs in demo mode |
 | `ANTHROPIC_MODEL` | no | Defaults to `claude-opus-5-5` |
@@ -106,6 +108,7 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 | `RAZORPAY_KEY_SECRET` | for billing | The matching key secret. Server only |
 | `RAZORPAY_WEBHOOK_SECRET` | for billing | The secret you type when creating the webhook in the Razorpay Dashboard |
 | `RAZORPAY_PLAN_GROWTH_MONTHLY` · `_GROWTH_YEARLY` · `_AGENCY_MONTHLY` · `_AGENCY_YEARLY` | for billing | Razorpay plan IDs (`plan_...`), printed by `npm run razorpay:plans` |
+| `WHATSAPP_GRAPH_VERSION` | no | Meta Graph API version for WhatsApp calls. Defaults to `v23.0`; raise it when Meta retires that version |
 | `ADMIN_EMAILS` | no | Comma-separated emails that get the admin role |
 | `DATABASE_PATH` | no | SQLite file path. Defaults to `./data/filewell.db`. Point it at a persistent volume in production |
 
@@ -133,6 +136,33 @@ You need a Razorpay account. Test mode works straight away; live payments need y
 - **Cancelling** stops renewal at the end of the paid period. The plan stays active until then, and the account then moves to Free.
 - **Failed renewals**: while Razorpay retries (`pending`) the plan stays active. If retries run out (`halted`), the account moves to Free.
 - **GST**: prices are shown excluding 18% GST, with the GST-inclusive total that is actually charged. Customers can save a business name and GSTIN on the billing page, and these are attached to their Razorpay subscription as notes. Configure your own GSTIN and invoice settings in the Razorpay Dashboard, and confirm in test mode that the receipts and invoices Razorpay sends meet your GST compliance needs.
+
+## WhatsApp channel
+
+Each assistant can answer on its client's own WhatsApp Business number through Meta's official **WhatsApp Cloud API**. The client (or you, for them) owns the Meta app and the number, and Meta bills WhatsApp conversation charges to that Meta account. Filewell doesn't need Meta partner status.
+
+The assistant's **WhatsApp** tab walks through setup:
+
+1. At [developers.facebook.com](https://developers.facebook.com/apps), create an app of type **Business** and add the **WhatsApp** product.
+2. In **WhatsApp → API Setup**, add the business phone number (or use Meta's free test number) and copy its **Phone number ID**.
+3. Create a permanent access token: **Business Settings → System users** → add a system user, assign the app, and generate a token with `whatsapp_business_messaging` and `whatsapp_business_management`. Temporary tokens from the API Setup page expire after 24 hours.
+4. Copy the **App secret** from **App settings → Basic**.
+5. Paste the phone number ID, token and app secret into the WhatsApp tab and save. The token and secret are encrypted (AES-256-GCM) before they are stored.
+6. The tab then shows a **Callback URL** (`https://YOUR_DOMAIN/api/whatsapp/<id>`) and a **Verify token**. In **WhatsApp → Configuration → Webhook**, paste both, click **Verify and save**, and subscribe to the **messages** field.
+7. Send a WhatsApp message to the number. The status changes to **Live** when the first message arrives.
+
+**How it behaves**
+
+- Text messages (and button or list replies) go through the same pipeline as the widget: knowledge-base retrieval, the character's personality, and Claude. Replies are converted to WhatsApp formatting (`*bold*`, bullets, citation markers removed) and split at 4,000 characters.
+- Messages from the same number within 24 hours continue one conversation. After that, a new conversation starts. Conversations appear in the inbox under **WhatsApp**, labelled with the sender's WhatsApp profile name and a masked number.
+- Images, voice notes and other media get a polite "text only for now" reply.
+- Every webhook is checked against Meta's `X-Hub-Signature-256` signature. Duplicate deliveries are ignored, and each sender is limited to 15 messages a minute.
+- WhatsApp replies count towards the account's monthly message limit. If the limit is reached, the customer gets a generic "can't answer right now" message rather than a billing error.
+- **Pause** stops replies without disconnecting. **Send test** sends Meta's pre-approved `hello_world` template to check the number and token.
+- When the channel is connected, the website widget shows a WhatsApp button that opens `wa.me/<number>`.
+- Filewell only replies to incoming messages, inside WhatsApp's 24-hour customer-service window. It doesn't send marketing or other business-initiated messages, which would need approved templates.
+
+Meta can't reach `localhost`. To test locally, expose port 3000 with a tunnel such as `ngrok http 3000` and set `APP_URL` to the tunnel URL before you copy the callback URL.
 
 ## Embedding the widget
 

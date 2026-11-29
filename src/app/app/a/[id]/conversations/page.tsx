@@ -7,6 +7,7 @@ import { db, type Conversation, type Message } from "@/lib/db";
 import { Badge, EmptyState, cx, fmtDate } from "@/components/ui";
 import { Transcript } from "@/components/Transcript";
 import { avatarSrc } from "@/components/CharacterAvatar";
+import { maskNumber } from "@/lib/whatsapp";
 
 type Row = Conversation & { message_count: number; last_message: string | null };
 
@@ -22,7 +23,7 @@ export default async function InboxPage({
   const user = await requireUser();
   const a = getOwnedAssistant(user, id);
   if (!a) notFound();
-  const source = sp.source === "app" || sp.source === "widget" ? sp.source : "all";
+  const source = sp.source === "app" || sp.source === "widget" || sp.source === "whatsapp" ? sp.source : "all";
   const convs = db()
     .prepare(
       `SELECT c.*, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
@@ -47,13 +48,13 @@ export default async function InboxPage({
     <div className="flex-1 flex flex-col md:flex-row min-h-0 md:h-[calc(100vh-7rem)]">
       <aside className="md:w-80 shrink-0 border-r border-slate-200 bg-white flex flex-col max-h-80 md:max-h-none">
         <div className="p-3 border-b border-slate-200 flex gap-1">
-          {(["all", "widget", "app"] as const).map((s) => (
+          {(["all", "widget", "whatsapp", "app"] as const).map((s) => (
             <Link
               key={s}
               href={href({ source: s })}
-              className={cx("rounded-md px-2.5 py-1 text-xs font-medium capitalize", s === source ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}
+              className={cx("rounded-md px-2 py-1 text-xs font-medium capitalize", s === source ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}
             >
-              {s === "app" ? "Playground" : s}
+              {s === "app" ? "Playground" : s === "whatsapp" ? "WhatsApp" : s}
             </Link>
           ))}
         </div>
@@ -62,7 +63,9 @@ export default async function InboxPage({
             <Link key={c.id} href={href({ c: c.id })} className={cx("block px-4 py-3", c.id === selected?.id ? "bg-brand-50" : "hover:bg-slate-50")}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium truncate">{c.title}</span>
-                <Badge tone={c.source === "widget" ? "brand" : "slate"}>{c.source === "widget" ? "Widget" : "Playground"}</Badge>
+                <Badge tone={c.source === "widget" ? "brand" : c.source === "whatsapp" ? "green" : "slate"}>
+                  {c.source === "widget" ? "Widget" : c.source === "whatsapp" ? "WhatsApp" : "Playground"}
+                </Badge>
               </div>
               <p className="text-xs text-slate-500 truncate mt-0.5">{c.last_message}</p>
               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -78,7 +81,11 @@ export default async function InboxPage({
             <div className="mb-6">
               <h2 className="font-semibold">{selected.title}</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Started {fmtDate(selected.created_at)} · {selected.source === "widget" ? `Visitor ${selected.visitor_id?.slice(0, 8)}` : "Dashboard playground"}
+                Started {fmtDate(selected.created_at)} · {selected.source === "widget"
+                  ? `Visitor ${selected.visitor_id?.slice(0, 8)}`
+                  : selected.source === "whatsapp"
+                    ? `WhatsApp ${maskNumber(selected.visitor_id)}`
+                    : "Dashboard playground"}
               </p>
             </div>
             <Transcript messages={messages} color={a.brand_color} avatar={avatarSrc(a)} />

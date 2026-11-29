@@ -85,6 +85,24 @@ CREATE TABLE IF NOT EXISTS usage_events (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS usage_user_month ON usage_events(user_id, month);
+CREATE TABLE IF NOT EXISTS whatsapp_channels (
+  assistant_id TEXT PRIMARY KEY REFERENCES assistants(id) ON DELETE CASCADE,
+  hook_id TEXT NOT NULL UNIQUE,
+  phone_number_id TEXT NOT NULL,
+  display_number TEXT NOT NULL DEFAULT '',
+  access_token_enc TEXT NOT NULL,
+  app_secret_enc TEXT NOT NULL,
+  verify_token TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  verified_at INTEGER,
+  last_inbound_at INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS whatsapp_seen (
+  message_id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS prompts (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -201,7 +219,7 @@ export type Conversation = {
   id: string;
   assistant_id: string;
   user_id: string | null;
-  source: "app" | "widget";
+  source: "app" | "widget" | "whatsapp";
   visitor_id: string | null;
   title: string;
   created_at: number;
@@ -216,6 +234,21 @@ export type Message = {
   sources: string | null;
   input_tokens: number;
   output_tokens: number;
+  created_at: number;
+};
+
+export type WhatsAppChannel = {
+  assistant_id: string;
+  hook_id: string;
+  phone_number_id: string;
+  display_number: string;
+  access_token_enc: string;
+  app_secret_enc: string;
+  verify_token: string;
+  enabled: number;
+  verified_at: number | null;
+  last_inbound_at: number | null;
+  last_error: string | null;
   created_at: number;
 };
 
