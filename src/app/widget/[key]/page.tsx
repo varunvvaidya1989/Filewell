@@ -1,23 +1,40 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { getAssistantByPublicKey } from "@/lib/assistants";
 import { getUserById } from "@/lib/auth";
 import { planFor } from "@/lib/plans";
 import { WidgetChat } from "@/components/WidgetChat";
 import { avatarSrc } from "@/components/CharacterAvatar";
 import { channelForAssistant } from "@/lib/whatsapp";
+import { resolveLocale, t, welcomeFor, widgetStrings } from "@/lib/i18n/widget";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
-  const a = getAssistantByPublicKey((await params).key);
-  return { title: { absolute: a ? `Chat with ${a.character_name} · ${a.brand_name || a.name}` : "Chat" }, robots: { index: false } };
+type Props = { params: Promise<{ key: string }>; searchParams: Promise<{ lang?: string }> };
+
+/** The embed script passes the browser's languages as ?lang=; otherwise use Accept-Language. */
+async function localeFor(setting: string | undefined, sp: { lang?: string }) {
+  const preferred = sp.lang || (await headers()).get("accept-language");
+  return resolveLocale(setting, preferred);
 }
 
-export default async function WidgetPage({ params }: { params: Promise<{ key: string }> }) {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const a = getAssistantByPublicKey((await params).key);
+  if (!a) return { title: { absolute: "Chat" }, robots: { index: false } };
+  const locale = await localeFor(a.widget_language, await searchParams);
+  return { title: { absolute: `${t(locale, "chatWith", { name: a.character_name })} · ${a.brand_name || a.name}` }, robots: { index: false } };
+}
+
+export default async function WidgetPage({ params, searchParams }: Props) {
   const { key } = await params;
   const a = getAssistantByPublicKey(key);
+  const locale = await localeFor(a?.widget_language, await searchParams);
   if (!a || !a.widget_enabled)
-    return <div className="h-dvh flex items-center justify-center text-sm text-slate-500 p-6 text-center">This assistant isn&apos;t available right now.</div>;
+    return (
+      <div lang={locale} className="h-dvh flex items-center justify-center text-sm text-slate-500 p-6 text-center">
+        {t(locale, "unavailable")}
+      </div>
+    );
   const owner = getUserById(a.user_id);
   const showBranding = !(a.hide_branding && planFor(owner?.plan).whiteLabel);
   const wa = channelForAssistant(a.id);
@@ -30,9 +47,11 @@ export default async function WidgetPage({ params }: { params: Promise<{ key: st
       role={a.character_role}
       avatar={avatarSrc(a)}
       color={a.brand_color}
-      welcome={a.welcome_message}
+      welcome={welcomeFor(a.welcome_message, a.welcome_translations, locale)}
       showBranding={showBranding}
       whatsapp={whatsapp}
+      locale={locale}
+      strings={widgetStrings(locale)}
     />
   );
 }

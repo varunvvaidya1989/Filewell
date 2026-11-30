@@ -6,6 +6,11 @@ import { streamChat } from "@/lib/client";
 import { Markdown } from "./Markdown";
 import { cx } from "./ui";
 import { textOn } from "@/lib/color";
+import { fmt, widgetStrings, type WidgetKey } from "@/lib/i18n/widget";
+
+/** Text in the chat box; the website widget passes these in the visitor's language. */
+export type ChatLabels = Pick<Record<WidgetKey, string>, "placeholder" | "messageLabel" | "send" | "stop" | "typing" | "typingLabel" | "sources" | "connectionLost">;
+const EN = widgetStrings("en");
 
 export type UIMessage = {
   id: string;
@@ -13,6 +18,8 @@ export type UIMessage = {
   content: string;
   sources?: { documentId?: string; title: string; content?: string }[];
   error?: boolean;
+  /** Set when a guardrail blocked the question or replaced the reply (playground shows why). */
+  guard?: { stage: "input" | "output"; verdict: string; reason: string };
 };
 
 export type PromptOption = { id: string; title: string; content: string };
@@ -29,7 +36,9 @@ export function ChatPanel(props: {
   character?: { name: string; avatar: string };
   onConversation?: (id: string) => void;
   onTurnComplete?: () => void;
+  labels?: Partial<ChatLabels>;
 }) {
+  const L: ChatLabels = { ...EN, ...props.labels };
   const color = props.brandColor || "#4f46e5";
   const [messages, setMessages] = useState<UIMessage[]>(props.initialMessages);
   const [input, setInput] = useState("");
@@ -75,10 +84,13 @@ export function ChatPanel(props: {
           }
           patch((m) => ({ ...m, sources: ev.sources }));
         } else if (ev.type === "text") patch((m) => ({ ...m, content: m.content + ev.text }));
+        // A guardrail swapped the reply: show the replacement and drop the sources it relied on.
+        else if (ev.type === "replace") patch((m) => ({ ...m, content: ev.text, sources: undefined }));
+        else if (ev.type === "guard") patch((m) => ({ ...m, guard: { stage: ev.stage, verdict: ev.verdict, reason: ev.reason }, sources: undefined }));
         else if (ev.type === "error") patch((m) => ({ ...m, content: m.content || ev.error, error: !m.content }));
       }
     } catch (e) {
-      if ((e as Error).name !== "AbortError") patch((m) => ({ ...m, content: m.content || "Connection lost. Please try again.", error: !m.content }));
+      if ((e as Error).name !== "AbortError") patch((m) => ({ ...m, content: m.content || L.connectionLost, error: !m.content }));
     } finally {
       setBusy(false);
       abortRef.current = null;
@@ -105,16 +117,22 @@ export function ChatPanel(props: {
                 m.content ? (
                   <>
                     <Markdown>{m.content}</Markdown>
-                    {!!m.sources?.length && <Sources sources={m.sources} />}
+                    {!!m.sources?.length && <Sources sources={m.sources} label={L.sources} />}
+                    {/* Agencies testing in the playground see why a guardrail stepped in; visitors don't. */}
+                    {m.guard && !props.compact && (
+                      <p className="mt-2 pt-2 border-t border-slate-200 text-xs text-amber-800">
+                        <span className="font-medium">Guardrail ({m.guard.stage === "input" ? "question blocked" : "reply replaced"}):</span> {m.guard.verdict.replace(/_/g, " ")}. {m.guard.reason}
+                      </p>
+                    )}
                   </>
                 ) : waiting && m.id === last.id ? (
-                  <span className="inline-flex items-center gap-2 py-1" aria-label="Typing">
+                  <span className="inline-flex items-center gap-2 py-1" aria-label={L.typingLabel}>
                     <span className="inline-flex gap-1">
                       <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
                       <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
                       <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
                     </span>
-                    {props.character && <span className="text-xs text-slate-500">{props.character.name} is typing…</span>}
+                    {props.character && <span className="text-xs text-slate-500">{fmt(L.typing, { name: props.character.name })}</span>}
                   </span>
                 ) : null
               ) : (
@@ -188,8 +206,8 @@ export function ChatPanel(props: {
                   send(input);
                 }
               }}
-              placeholder={props.character ? `Message ${props.character.name}…` : "Ask a question…"}
-              aria-label="Message"
+              placeholder={props.character ? fmt(L.placeholder, { name: props.character.name }) : "Ask a question…"}
+              aria-label={L.messageLabel}
               className="flex-1 resize-none bg-transparent px-2 py-2 text-base sm:text-sm focus:outline-none max-h-[200px]"
             />
             {busy ? (
@@ -197,7 +215,7 @@ export function ChatPanel(props: {
                 type="button"
                 onClick={() => abortRef.current?.abort()}
                 className="h-11 w-11 sm:h-9 sm:w-9 shrink-0 rounded-lg bg-slate-800 text-white flex items-center justify-center"
-                aria-label="Stop generating"
+                aria-label={L.stop}
               >
                 <Square size={14} fill="currentColor" />
               </button>
@@ -207,7 +225,7 @@ export function ChatPanel(props: {
                 disabled={!input.trim()}
                 className="h-11 w-11 sm:h-9 sm:w-9 shrink-0 rounded-lg flex items-center justify-center disabled:opacity-40"
                 style={{ background: color, color: textOn(color) }}
-                aria-label="Send"
+                aria-label={L.send}
               >
                 <ArrowUp size={18} />
               </button>
@@ -256,13 +274,13 @@ function Bubble({
   );
 }
 
-function Sources({ sources }: { sources: NonNullable<UIMessage["sources"]> }) {
+function Sources({ sources, label }: { sources: NonNullable<UIMessage["sources"]>; label: string }) {
   const [open, setOpen] = useState(false);
   const unique = sources.filter((s, i) => sources.findIndex((x) => x.title === s.title) === i);
   return (
     <div className="mt-2 pt-2 border-t border-slate-200">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 min-h-8">
-        <BookOpen size={12} /> {unique.length} source{unique.length === 1 ? "" : "s"}
+        <BookOpen size={12} /> {fmt(label, { n: unique.length })}
         <ChevronDown size={12} className={cx("transition", open && "rotate-180")} />
       </button>
       {open && (

@@ -1,8 +1,37 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen, ShieldAlert } from "lucide-react";
 import type { Message } from "@/lib/db";
 import { Markdown } from "./Markdown";
 import { fmtDate } from "./ui";
 import { textOn } from "@/lib/color";
+
+const GUARD_LABELS: Record<string, string> = {
+  off_topic: "Off-topic",
+  manipulation: "Tried to manipulate the assistant",
+  abusive: "Abusive",
+  made_up_facts: "Reply had facts not in the knowledge base",
+  reveals_instructions: "Reply revealed instructions",
+  unsafe: "Unsafe reply",
+};
+
+/** Shown to agencies in the inbox when a guardrail blocked a message or replaced a reply. */
+export function GuardNote({ json, align = "start" }: { json: string | null; align?: "start" | "end" }) {
+  if (!json) return null;
+  let g: { stage?: string; verdict?: string; reason?: string; by?: string };
+  try {
+    g = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const label = GUARD_LABELS[g.verdict || ""] || g.verdict;
+  return (
+    <p className={`mt-1 inline-flex items-start gap-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1 max-w-[85%] ${align === "end" ? "self-end" : ""}`}>
+      <ShieldAlert size={12} className="mt-0.5 shrink-0" />
+      <span>
+        <span className="font-medium">{g.stage === "input" ? "Blocked" : "Reply replaced"}: {label}.</span> {g.reason}
+      </span>
+    </p>
+  );
+}
 
 export function Transcript({ messages, color, avatar }: { messages: Message[]; color: string; avatar?: string }) {
   if (!messages.length) return <p className="text-sm text-slate-500">No messages.</p>;
@@ -15,6 +44,7 @@ export function Transcript({ messages, color, avatar }: { messages: Message[]; c
             <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm whitespace-pre-wrap" style={{ background: color, color: textOn(color) }}>
               {m.content}
             </div>
+            <GuardNote json={m.guardrail} align="end" />
             <span className="text-xs text-slate-500 mt-1">{fmtDate(m.created_at)}</span>
           </div>
         ) : (
@@ -31,6 +61,11 @@ export function Transcript({ messages, color, avatar }: { messages: Message[]; c
               )}
             </div>
             </div>
+            {m.guardrail && JSON.parse(m.guardrail).stage === "output" && (
+              <div className={avatar ? "ml-9" : ""}>
+                <GuardNote json={m.guardrail} />
+              </div>
+            )}
             <span className={`text-xs text-slate-500 mt-1 ${avatar ? "ml-9" : ""}`}>
               {fmtDate(m.created_at)}
               {m.output_tokens > 0 && ` · ${m.input_tokens + m.output_tokens} tokens`}

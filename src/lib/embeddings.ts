@@ -4,7 +4,7 @@ import { embedMany } from "ai";
 /**
  * Pluggable embeddings.
  * - With AI_GATEWAY_API_KEY: dense embeddings through Vercel AI Gateway
- *   (AI_GATEWAY_EMBEDDING_MODEL, default openai/text-embedding-3-small).
+ *   (AI_GATEWAY_EMBEDDING_MODEL, default google/gemini-embedding-001).
  * - Without: a local "hashed lexical" embedding (unigrams + bigrams, sublinear TF,
  *   hashed into 1024 dims). Zero setup, works offline, decent for small KBs.
  * Each document records which embedder produced its chunks so mixed indexes are never
@@ -14,17 +14,35 @@ import { embedMany } from "ai";
 export type EmbedderId = string;
 const LOCAL_DIM = 1024;
 
-const gatewayModel = () => process.env.AI_GATEWAY_EMBEDDING_MODEL || "openai/text-embedding-3-small";
+/**
+ * Per-model settings, measured on English sources with questions in English, Hinglish and
+ * Indian languages. Gemini is the only gateway model that matched Hindi, Tamil, Marathi,
+ * Bengali and Telugu questions to English sources reliably. Its scores run high, so it
+ * needs a higher cut-off (correct matches ≥ 0.58, off-topic ≤ 0.47 at 768 dimensions).
+ */
+const MODEL_SETTINGS: Record<string, { minScore: number; dimensions?: number; providerOptions?: Record<string, Record<string, number>> }> = {
+  "google/gemini-embedding-001": { minScore: 0.52, dimensions: 768, providerOptions: { google: { outputDimensionality: 768 } } },
+  "openai/text-embedding-3-small": { minScore: 0.2 },
+  "openai/text-embedding-3-large": { minScore: 0.2 },
+};
+
+const gatewayModel = () => process.env.AI_GATEWAY_EMBEDDING_MODEL || "google/gemini-embedding-001";
+const settingsFor = (model: string) => MODEL_SETTINGS[model] || { minScore: 0.2 };
 
 export function activeEmbedder(): EmbedderId {
-  return process.env.AI_GATEWAY_API_KEY ? `gateway:${gatewayModel()}` : "local";
+  if (!process.env.AI_GATEWAY_API_KEY) return "local";
+  const model = gatewayModel();
+  const dims = settingsFor(model).dimensions;
+  // Dimensions are part of the id, so changing them re-indexes knowledge automatically.
+  return `gateway:${model}${dims ? `@${dims}` : ""}`;
 }
 
 /** Minimum similarity for a chunk to count as relevant. Scales differ per embedder. */
 export function minScore(embedder: EmbedderId): number {
   if (embedder === "local") return 0.05;
   const v = Number(process.env.AI_GATEWAY_EMBEDDING_MIN_SCORE);
-  return Number.isFinite(v) && v > 0 ? v : 0.2;
+  if (Number.isFinite(v) && v > 0) return v;
+  return settingsFor(embedder.replace(/^gateway:/, "").replace(/@\d+$/, "")).minScore;
 }
 
 const STOP = new Set(
@@ -81,7 +99,8 @@ function normalize(v: Float32Array): Float32Array {
 
 async function gatewayEmbed(texts: string[]): Promise<Float32Array[]> {
   // embedMany splits large inputs into batches the model accepts.
-  const { embeddings } = await embedMany({ model: gatewayModel(), values: texts, maxParallelCalls: 4 });
+  const model = gatewayModel();
+  const { embeddings } = await embedMany({ model, values: texts, maxParallelCalls: 4, providerOptions: settingsFor(model).providerOptions });
   return embeddings.map((e) => normalize(Float32Array.from(e)));
 }
 

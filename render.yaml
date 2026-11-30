@@ -23,7 +23,7 @@ services:
       - key: AI_EFFORT
         value: medium
       - key: AI_GATEWAY_EMBEDDING_MODEL
-        value: openai/text-embedding-3-small
+        value: google/gemini-embedding-001
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

@@ -5,6 +5,7 @@ import { getOrCreateConversation, runChatTurn, ndjsonHeaders } from "@/lib/chat"
 import { getUserById } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { assertCanSendMessage } from "@/lib/usage";
+import { isLocale, t, type Locale } from "@/lib/i18n/widget";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -16,15 +17,18 @@ const schema = z.object({
 });
 
 export const POST = route<{ key: string }>(async (req, { key }) => {
+  // The widget sends the language it resolved for the visitor (?lang=hi).
+  const lang = new URL(req.url).searchParams.get("lang");
+  const locale: Locale = isLocale(lang) ? lang : "en";
   const assistant = getAssistantByPublicKey(key);
-  if (!assistant || !assistant.widget_enabled) throw new HttpError(404, "This assistant is not available");
-  if (!rateLimit(`widget:${clientIp(req)}`, 20, 60_000)) throw new HttpError(429, "Too many messages — please wait a minute.");
+  if (!assistant || !assistant.widget_enabled) throw new HttpError(404, t(locale, "unavailable"));
+  if (!rateLimit(`widget:${clientIp(req)}`, 20, 60_000)) throw new HttpError(429, t(locale, "tooMany"));
   const body = schema.parse(await req.json());
   const owner = getUserById(assistant.user_id)!;
   try {
     assertCanSendMessage(owner);
   } catch {
-    throw new HttpError(503, "This assistant is temporarily unavailable. Please try again later.");
+    throw new HttpError(503, t(locale, "tempUnavailable"));
   }
   const conversation = getOrCreateConversation({
     assistant,
@@ -32,5 +36,5 @@ export const POST = route<{ key: string }>(async (req, { key }) => {
     source: "widget",
     visitorId: body.visitorId,
   });
-  return new Response(runChatTurn({ assistant, owner, conversation, userText: body.message }), { headers: ndjsonHeaders });
+  return new Response(runChatTurn({ assistant, owner, conversation, userText: body.message, locale }), { headers: ndjsonHeaders });
 });

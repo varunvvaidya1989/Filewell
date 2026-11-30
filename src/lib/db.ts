@@ -190,6 +190,15 @@ function migrate(conn: Database.Database) {
   add("character_role", "TEXT NOT NULL DEFAULT 'virtual assistant'");
   add("personality", "TEXT NOT NULL DEFAULT 'friendly'");
   add("avatar_seed", "TEXT NOT NULL DEFAULT ''");
+  // Widget language: "auto" (visitor's browser) or a fixed locale; welcome message translations as JSON.
+  add("widget_language", "TEXT NOT NULL DEFAULT 'auto'");
+  add("welcome_translations", "TEXT NOT NULL DEFAULT '{}'");
+  // Guardrails: keep conversations on the business and check replies (on by default).
+  add("guardrails", "INTEGER NOT NULL DEFAULT 1");
+
+  const mcols = new Set((conn.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name));
+  // JSON GuardResult when a guardrail blocked the message or replaced the reply.
+  if (!mcols.has("guardrail")) conn.exec("ALTER TABLE messages ADD COLUMN guardrail TEXT");
   // Backfill characters for assistants created before characters existed.
   const missing = conn.prepare("SELECT id, user_id FROM assistants WHERE character_name = '' OR avatar_seed = ''").all() as { id: string; user_id: string }[];
   if (missing.length) {
@@ -242,6 +251,12 @@ export type Assistant = {
   character_role: string;
   personality: string;
   avatar_seed: string;
+  /** "auto" or a locale code from src/lib/i18n/widget.ts. */
+  widget_language: string;
+  /** JSON object: locale -> translated welcome message. */
+  welcome_translations: string;
+  /** 1 = keep conversations on the business and check replies; 0 = off. */
+  guardrails: number;
   created_at: number;
 };
 
@@ -280,6 +295,8 @@ export type Message = {
   sources: string | null;
   input_tokens: number;
   output_tokens: number;
+  /** JSON GuardResult (see src/lib/guardrails.ts) when a guardrail acted on this message. */
+  guardrail: string | null;
   created_at: number;
 };
 

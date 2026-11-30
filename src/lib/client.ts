@@ -15,6 +15,8 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
 export type ChatEvent =
   | { type: "meta"; conversationId: string; sources: { documentId: string; title: string; content: string }[]; demo: boolean }
   | { type: "text"; text: string }
+  | { type: "replace"; text: string }
+  | { type: "guard"; stage: "input" | "output"; verdict: string; reason: string }
   | { type: "done"; messageId: string }
   | { type: "error"; error: string };
 

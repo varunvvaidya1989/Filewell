@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { ChatPanel, type UIMessage } from "./ChatPanel";
 import { textOn } from "@/lib/color";
+import { fmt, type Locale, type WidgetStrings } from "@/lib/i18n/widget";
 
 const store = {
   get(k: string) {
@@ -34,7 +35,10 @@ export function WidgetChat(props: {
   welcome: string;
   showBranding: boolean;
   whatsapp?: string | null;
+  locale: Locale;
+  strings: WidgetStrings;
 }) {
+  const s = props.strings;
   const [ready, setReady] = useState(false);
   const [visitorId, setVisitorId] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -74,7 +78,7 @@ export function WidgetChat(props: {
   }
 
   return (
-    <main className="flex flex-col h-dvh bg-white">
+    <main lang={props.locale} className="flex flex-col h-dvh bg-white">
       <header className="flex items-center gap-3 px-4 py-3 shrink-0" style={{ background: props.color, color: textOn(props.color) }}>
         <span className="relative shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -84,7 +88,7 @@ export function WidgetChat(props: {
         <div className="flex-1 min-w-0">
           <h1 className="text-sm font-semibold truncate flex items-center gap-1.5">
             {props.characterName}
-            <span className="rounded px-1 py-px text-xs font-semibold uppercase tracking-wide ring-1 ring-current/40" title="AI assistant">AI</span>
+            <span className="rounded px-1 py-px text-xs font-semibold uppercase tracking-wide ring-1 ring-current/40" title={s.aiAssistant}>AI</span>
           </h1>
           <div className="text-xs truncate">
             {props.role ? `${props.role[0].toUpperCase()}${props.role.slice(1)} · ` : ""}
@@ -96,8 +100,8 @@ export function WidgetChat(props: {
             href={`https://wa.me/${props.whatsapp}`}
             target="_blank"
             rel="noreferrer"
-            title={`Chat with ${props.characterName} on WhatsApp`}
-            aria-label={`Chat with ${props.characterName} on WhatsApp`}
+            title={fmt(s.whatsapp, { name: props.characterName })}
+            aria-label={fmt(s.whatsapp, { name: props.characterName })}
             className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -105,7 +109,7 @@ export function WidgetChat(props: {
             </svg>
           </a>
         )}
-        <button onClick={reset} title="Start a new conversation" aria-label="New conversation" className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
+        <button onClick={reset} title={s.startNew} aria-label={s.newConversation} className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
           <RotateCcw size={16} />
         </button>
       </header>
@@ -114,7 +118,8 @@ export function WidgetChat(props: {
           <ChatPanel
             key={key}
             compact
-            endpoint={`/api/widget/${props.publicKey}/chat`}
+            endpoint={`/api/widget/${props.publicKey}/chat?lang=${props.locale}`}
+            labels={s}
             extraBody={{ visitorId }}
             conversationId={conversationId}
             initialMessages={initial}
@@ -130,7 +135,7 @@ export function WidgetChat(props: {
       </div>
       {props.showBranding && (
         <a href="/" target="_blank" className="block text-center text-xs text-slate-500 hover:text-slate-700 pb-2 bg-white">
-          AI assistant · Powered by Filewell
+          {s.poweredBy}
         </a>
       )}
     </main>

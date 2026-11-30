@@ -6,6 +6,7 @@ import { PERSONALITIES } from "@/lib/character";
 import { db } from "@/lib/db";
 import { planFor } from "@/lib/plans";
 import { getUserById } from "@/lib/auth";
+import { LOCALES, TRANSLATED_LOCALES } from "@/lib/i18n/widget";
 
 const patch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -16,10 +17,13 @@ const patch = z.object({
   logo_url: z.union([z.literal(""), z.string().url("Logo must be a URL")]).optional(),
   widget_enabled: z.boolean().optional(),
   hide_branding: z.boolean().optional(),
+  guardrails: z.boolean().optional(),
   character_name: z.string().trim().min(1, "Give the character a name").max(40).optional(),
   character_role: z.string().trim().max(60).optional(),
   personality: z.enum(Object.keys(PERSONALITIES) as [string, ...string[]]).optional(),
   avatar_seed: z.string().trim().min(1).max(40).regex(/^[\w-]+$/).optional(),
+  widget_language: z.enum(["auto", ...LOCALES]).optional(),
+  welcome_translations: z.partialRecord(z.enum(TRANSLATED_LOCALES), z.string().trim().max(500)).optional(),
 });
 
 export const PATCH = route<{ id: string }>(async (req, { id }) => {
@@ -29,7 +33,12 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   if (body.character_name && characterNamesTaken(a.user_id, a.id).some((n) => n.toLowerCase() === body.character_name!.toLowerCase()))
     throw new HttpError(409, `Another of your assistants is already called "${body.character_name}". Character names must be unique.`);
   if (body.hide_branding && !planFor(getUserById(a.user_id)?.plan).whiteLabel) throw new HttpError(402, "Removing Filewell branding requires the Agency plan");
-  const entries = Object.entries(body).filter(([, v]) => v !== undefined);
+  // A changed welcome message makes its translations stale, so clear them unless new ones are sent.
+  const changes: Record<string, unknown> = { ...body };
+  if (body.welcome_message !== undefined && body.welcome_message !== a.welcome_message && body.welcome_translations === undefined)
+    changes.welcome_translations = {};
+  if (changes.welcome_translations !== undefined) changes.welcome_translations = JSON.stringify(changes.welcome_translations);
+  const entries = Object.entries(changes).filter(([, v]) => v !== undefined);
   if (entries.length) {
     const sets = entries.map(([k]) => `${k} = ?`).join(", ");
     const vals = entries.map(([, v]) => (typeof v === "boolean" ? (v ? 1 : 0) : v));

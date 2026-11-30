@@ -7,6 +7,7 @@ import { runChatTurn, type StreamEvent } from "./chat";
 import { getUserById } from "./auth";
 import { planFor } from "./plans";
 import { rateLimit } from "./ratelimit";
+import { localeFromText, resolveLocale, t } from "./i18n/widget";
 
 /**
  * WhatsApp channel via Meta's WhatsApp Cloud API.
@@ -139,6 +140,9 @@ async function collectReply(stream: ReadableStream<Uint8Array>): Promise<{ text:
       if (!line) continue;
       const ev = JSON.parse(line) as StreamEvent;
       if (ev.type === "text") text += ev.text;
+      // A guardrail swapped the reply; WhatsApp only sends once the turn is finished, so the
+      // customer never sees the original.
+      else if (ev.type === "replace") text = ev.text;
       else if (ev.type === "error") error = ev.error;
     }
   }
@@ -183,20 +187,22 @@ async function handleMessage(channel: WhatsAppChannel, msg: InboundMessage, name
 
   void markRead(channel, msg.id);
   const text = (msg.text?.body || msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || msg.button?.text || "").trim();
+  // A fixed widget language wins; otherwise guess from the script the customer writes in.
+  const locale = resolveLocale(assistant.widget_language, localeFromText(text));
 
   if (!planFor(owner.plan).whatsapp) {
-    await sendText(channel, msg.from, "Sorry, this assistant isn't available on WhatsApp right now.");
+    await sendText(channel, msg.from, t(locale, "waUnavailable"));
     return;
   }
   if (!text) {
-    await sendText(channel, msg.from, `I can only read text messages for now. Please type your question and ${assistant.character_name} will help! 🙂`);
+    await sendText(channel, msg.from, t(locale, "waTextOnly", { name: assistant.character_name }));
     return;
   }
   if (!rateLimit(`wa:${channel.assistant_id}:${msg.from}`, 15, 60_000)) return;
 
   const conversation = conversationFor(assistant, msg.from, name);
-  const { text: answer, error } = await collectReply(runChatTurn({ assistant, owner, conversation, userText: text.slice(0, 4000) }));
-  const reply = error && !answer ? "Sorry, I can't answer right now. Please try again a little later." : toWhatsApp(answer);
+  const { text: answer, error } = await collectReply(runChatTurn({ assistant, owner, conversation, userText: text.slice(0, 4000), locale }));
+  const reply = error && !answer ? t(locale, "cantAnswerNow") : toWhatsApp(answer);
   await sendText(channel, msg.from, reply);
   conn.prepare("UPDATE whatsapp_channels SET last_error = NULL WHERE assistant_id = ?").run(channel.assistant_id);
 }
