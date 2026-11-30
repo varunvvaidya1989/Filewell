@@ -17,7 +17,8 @@ function CopyBlock({ value, label }: { value: string; label: string }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900"
+          className="flex items-center gap-1 min-h-11 sm:min-h-7 px-1 text-xs text-slate-600 hover:text-slate-900"
+          aria-label={`Copy ${label}`}
         >
           {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
         </button>
@@ -59,7 +60,8 @@ export function EmbedControls(props: { assistantId: string; publicKey: string; e
           onClick={toggle}
           role="switch"
           aria-checked={enabled}
-          className={`relative h-6 w-11 rounded-full transition ${enabled ? "bg-brand-600" : "bg-slate-300"}`}
+          aria-label="Public widget"
+          className={`relative h-6 w-11 rounded-full transition-colors duration-200 outline-offset-4 before:absolute before:-inset-2.5 before:content-[""] ${enabled ? "bg-brand-600" : "bg-slate-400"}`}
         >
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${enabled ? "left-[22px]" : "left-0.5"}`} />
         </button>
@@ -74,7 +76,7 @@ export function EmbedControls(props: { assistantId: string; publicKey: string; e
         <CopyBlock label="Inline iframe" value={iframe} />
         <div>
           <CopyBlock label="Shareable link" value={shareUrl} />
-          <a href={shareUrl} target="_blank" className="mt-2 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline">
+          <a href={shareUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 min-h-11 sm:min-h-7 text-sm text-brand-700 underline underline-offset-2">
             Open hosted chat <ExternalLink size={13} />
           </a>
         </div>

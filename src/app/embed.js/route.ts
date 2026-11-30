@@ -11,15 +11,17 @@ const SCRIPT = String.raw`(function () {
   var pos = s.getAttribute('data-position') === 'left' ? 'left' : 'right';
   var origin = new URL(s.src).origin;
   var open = false;
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ink = '#fff';
 
   var btn = document.createElement('button');
   btn.setAttribute('aria-label', 'Open chat');
-  btn.style.cssText = 'position:fixed;bottom:20px;' + pos + ':20px;width:62px;height:62px;padding:0;border-radius:50%;border:3px solid ' + color + ';cursor:pointer;z-index:2147483646;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;transition:transform .2s;background:' + color + ';overflow:visible';
+  btn.style.cssText = 'position:fixed;bottom:20px;' + pos + ':20px;width:62px;height:62px;padding:0;border-radius:50%;border:3px solid ' + color + ';cursor:pointer;z-index:2147483646;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;transition:' + (calm ? 'none' : 'transform .2s') + ';background:' + color + ';overflow:visible';
   var chatIcon = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
-  var closeIcon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  function closeIcon() { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + ink + '" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'; }
   var face = chatIcon;
   btn.innerHTML = face;
-  btn.onmouseenter = function () { btn.style.transform = 'scale(1.06)'; };
+  btn.onmouseenter = function () { if (!calm) btn.style.transform = 'scale(1.06)'; };
   btn.onmouseleave = function () { btn.style.transform = 'scale(1)'; };
 
   var teaser = document.createElement('div');
@@ -27,6 +29,7 @@ const SCRIPT = String.raw`(function () {
   var teaserClose = document.createElement('span');
   teaserClose.textContent = '\u00d7';
   teaserClose.setAttribute('aria-label', 'Dismiss');
+  teaserClose.setAttribute('role', 'button');
   teaserClose.style.cssText = 'position:absolute;top:4px;right:9px;color:#94a3b8;font-size:18px;cursor:pointer';
   var teaserText = document.createElement('span');
   teaser.appendChild(teaserText);
@@ -37,12 +40,13 @@ const SCRIPT = String.raw`(function () {
 
   fetch(origin + '/api/widget/' + encodeURIComponent(key) + '/meta').then(function (r) { return r.json(); }).then(function (m) {
     if (!m || !m.enabled) return;
+    if (m.textColor) ink = m.textColor;
     face = '<img src="' + m.avatar + '" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#fff">' +
       '<span style="position:absolute;bottom:1px;' + (pos === 'left' ? 'left' : 'right') + ':1px;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid #fff"></span>';
     if (!open) btn.innerHTML = face;
     btn.style.position = 'fixed';
     btn.setAttribute('aria-label', 'Chat with ' + m.name);
-    teaserText.textContent = 'Hi, I\'m ' + m.name + '! \ud83d\udc4b Ask me anything about ' + m.brand + '.';
+    teaserText.textContent = 'Hi, I\'m ' + m.name + ', ' + m.brand + '\'s AI assistant \ud83d\udc4b Ask me anything!';
     if (!seen()) setTimeout(function () { if (!open) teaser.style.display = 'block'; }, 2500);
   }).catch(function () {});
 
@@ -57,7 +61,8 @@ const SCRIPT = String.raw`(function () {
     frame.style.display = open ? 'block' : 'none';
     teaser.style.display = 'none';
     markSeen();
-    btn.innerHTML = open ? closeIcon : face;
+    btn.innerHTML = open ? closeIcon() : face;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
   btn.onclick = toggle;
   teaser.onclick = toggle;

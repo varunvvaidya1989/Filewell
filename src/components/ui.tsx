@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
   danger: "bg-white text-red-600 border border-red-200 hover:bg-red-50",
 };
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+  "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 min-h-11 sm:min-h-9 text-sm font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
 export function Button({ variant = "primary", className, ...p }: ComponentProps<"button"> & { variant?: Variant }) {
   return <button className={cx(base, variants[variant], className)} {...p} />;
@@ -22,7 +22,7 @@ export function ButtonLink({ variant = "primary", className, ...p }: ComponentPr
 }
 
 const field =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 min-h-11 sm:min-h-9 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
 
 export function Input({ className, ...p }: ComponentProps<"input">) {
   return <input className={cx(field, className)} {...p} />;
@@ -102,7 +102,7 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-300 p-10 bg-slate-50/50">
-      {icon && <div className="mb-3 text-slate-400">{icon}</div>}
+      {icon && <div className="mb-3 text-slate-500">{icon}</div>}
       <h3 className="font-medium text-slate-900">{title}</h3>
       {children && <div className="text-sm text-slate-500 mt-1 max-w-sm">{children}</div>}
     </div>

@@ -33,7 +33,7 @@ function Copyable({ label, value }: { label: string; value: string }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="text-slate-500 hover:text-slate-900 shrink-0"
+          className="h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 shrink-0"
           aria-label={`Copy ${label}`}
         >
           {copied ? <Check size={15} /> : <Copy size={15} />}
@@ -74,7 +74,7 @@ export function WhatsAppSetup({ assistantId, characterName, status, allowed }: {
     return (
       <div className="p-4 sm:p-8 max-w-3xl w-full mx-auto">
         <Card className="p-8 text-center">
-          <div className="mx-auto h-12 w-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="mx-auto h-12 w-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center">
             <WaIcon size={24} />
           </div>
           <h2 className="mt-4 text-lg font-semibold">Put {characterName} on WhatsApp</h2>
@@ -96,7 +96,7 @@ export function WhatsAppSetup({ assistantId, characterName, status, allowed }: {
         <Card className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <WaIcon />
               </div>
               <div>
@@ -113,7 +113,7 @@ export function WhatsAppSetup({ assistantId, characterName, status, allowed }: {
                 <p className="text-sm text-slate-500 mt-0.5">
                   {status.lastInboundAt ? `Last message ${fmtDate(status.lastInboundAt)} · ` : ""}
                   {status.conversations} conversation{status.conversations === 1 ? "" : "s"} ·{" "}
-                  <Link href={`/app/a/${assistantId}/conversations?source=whatsapp`} className="text-brand-600 hover:underline">
+                  <Link href={`/app/a/${assistantId}/conversations?source=whatsapp`} className="text-brand-700 underline underline-offset-2">
                     open inbox
                   </Link>
                 </p>
@@ -143,7 +143,7 @@ export function WhatsAppSetup({ assistantId, characterName, status, allowed }: {
         <ol className="mt-5 space-y-3 text-sm text-slate-700 list-decimal pl-5">
           <li>
             At{" "}
-            <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">
+            <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2">
               developers.facebook.com
             </a>{" "}
             create an app (type <b>Business</b>) and add the <b>WhatsApp</b> product.

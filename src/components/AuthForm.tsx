@@ -26,9 +26,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-brand-50/60 to-white px-4 py-12">
+    <main className="min-h-screen flex items-center justify-center bg-gradient-to-b from-brand-50/60 to-white px-4 py-12">
       <div className="w-full max-w-sm">
-        <Link href="/" className="flex justify-center mb-8">
+        <Link href="/" className="flex justify-center mb-8 min-h-11 items-center" aria-label="Filewell home">
           <Logo className="text-lg" />
         </Link>
         <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
@@ -66,12 +66,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
         <p className="text-center text-sm text-slate-500 mt-6">
           {mode === "login" ? (
-            <>No account? <Link href="/signup" className="text-brand-600 font-medium hover:underline">Sign up free</Link></>
+            <>No account? <Link href="/signup" className="text-brand-700 font-medium underline underline-offset-2 inline-block py-2">Sign up free</Link></>
           ) : (
-            <>Already have an account? <Link href="/login" className="text-brand-600 font-medium hover:underline">Log in</Link></>
+            <>Already have an account? <Link href="/login" className="text-brand-700 font-medium underline underline-offset-2 inline-block py-2">Log in</Link></>
           )}
         </p>
       </div>
-    </div>
+    </main>
   );
 }

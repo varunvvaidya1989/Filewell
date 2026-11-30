@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { ChatPanel, type UIMessage } from "./ChatPanel";
+import { textOn } from "@/lib/color";
 
 const store = {
   get(k: string) {
@@ -73,16 +74,19 @@ export function WidgetChat(props: {
   }
 
   return (
-    <div className="flex flex-col h-dvh bg-white">
-      <header className="flex items-center gap-3 px-4 py-3 text-white shrink-0" style={{ background: props.color }}>
+    <main className="flex flex-col h-dvh bg-white">
+      <header className="flex items-center gap-3 px-4 py-3 shrink-0" style={{ background: props.color, color: textOn(props.color) }}>
         <span className="relative shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={props.avatar} alt="" className="h-10 w-10 rounded-full object-cover bg-white ring-2 ring-white/40" />
           <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2" style={{ ["--tw-ring-color" as string]: props.color }} />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold truncate">{props.characterName}</div>
-          <div className="text-xs text-white/80 truncate">
+          <h1 className="text-sm font-semibold truncate flex items-center gap-1.5">
+            {props.characterName}
+            <span className="rounded px-1 py-px text-xs font-semibold uppercase tracking-wide ring-1 ring-current/40" title="AI assistant">AI</span>
+          </h1>
+          <div className="text-xs truncate">
             {props.role ? `${props.role[0].toUpperCase()}${props.role.slice(1)} · ` : ""}
             {props.brand}
           </div>
@@ -94,14 +98,14 @@ export function WidgetChat(props: {
             rel="noreferrer"
             title={`Chat with ${props.characterName} on WhatsApp`}
             aria-label={`Chat with ${props.characterName} on WhatsApp`}
-            className="p-1.5 rounded-md hover:bg-white/15"
+            className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.8 14.03c-.25.69-1.44 1.32-1.98 1.36-.51.04-.99.24-3.33-.69-2.82-1.11-4.6-4-4.74-4.18-.14-.19-1.13-1.5-1.13-2.87 0-1.36.71-2.03.97-2.31.25-.28.55-.35.73-.35l.53.01c.17.01.4-.06.62.48.23.55.78 1.91.85 2.05.07.14.12.3.02.48-.09.19-.14.3-.28.46-.14.16-.29.36-.42.49-.14.14-.28.29-.12.57.16.28.72 1.19 1.55 1.92 1.06.95 1.96 1.24 2.24 1.38.28.14.44.12.6-.07.17-.19.7-.81.88-1.09.19-.28.37-.23.62-.14.25.09 1.6.76 1.88.9.28.14.46.21.53.32.07.12.07.67-.18 1.36Z" />
             </svg>
           </a>
         )}
-        <button onClick={reset} title="Start a new conversation" aria-label="New conversation" className="p-1.5 rounded-md hover:bg-white/15">
+        <button onClick={reset} title="Start a new conversation" aria-label="New conversation" className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
           <RotateCcw size={16} />
         </button>
       </header>
@@ -125,10 +129,10 @@ export function WidgetChat(props: {
         )}
       </div>
       {props.showBranding && (
-        <a href="/" target="_blank" className="block text-center text-[11px] text-slate-400 hover:text-slate-600 pb-2 bg-white">
-          Powered by Filewell
+        <a href="/" target="_blank" className="block text-center text-xs text-slate-500 hover:text-slate-700 pb-2 bg-white">
+          AI assistant · Powered by Filewell
         </a>
       )}
-    </div>
+    </main>
   );
 }

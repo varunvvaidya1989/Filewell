@@ -68,17 +68,18 @@ export function ChatWorkspace(props: {
           "w-72 shrink-0 border-r border-slate-200 bg-white flex-col",
           showList ? "flex absolute inset-y-0 left-0 z-20 shadow-xl" : "hidden md:flex",
         )}
+        aria-label="Conversations"
       >
         <div className="p-3 border-b border-slate-200">
           <button
             onClick={newChat}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2 text-sm font-medium hover:bg-slate-50"
+            className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 min-h-11 md:min-h-9 text-sm font-medium hover:bg-slate-50"
           >
             <MessageSquarePlus size={16} /> New chat
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
-          {convs.length === 0 && <p className="text-xs text-slate-400 p-3">No conversations yet.</p>}
+          {convs.length === 0 && <p className="text-xs text-slate-500 p-3">No conversations yet.</p>}
           {convs.map((c) => (
             <div
               key={c.id}
@@ -87,14 +88,14 @@ export function ChatWorkspace(props: {
                 c.id === activeId ? "bg-brand-50 text-brand-800" : "hover:bg-slate-100 text-slate-700",
               )}
             >
-              <button onClick={() => open(c.id)} className="flex-1 min-w-0 text-left px-3 py-2 truncate">
+              <button onClick={() => open(c.id)} className="flex-1 min-w-0 text-left px-3 py-3 md:py-2 truncate" aria-current={c.id === activeId ? "true" : undefined}>
                 {c.title}
               </button>
-              <div className="hidden group-hover:flex pr-1">
-                <button onClick={() => rename(c)} className="p-1 text-slate-400 hover:text-slate-700" aria-label="Rename">
+              <div className="flex md:hidden md:group-hover:flex md:group-focus-within:flex pr-1">
+                <button onClick={() => rename(c)} className="h-11 w-9 md:h-7 md:w-7 flex items-center justify-center text-slate-500 hover:text-slate-800" aria-label={`Rename ${c.title}`}>
                   <Pencil size={13} />
                 </button>
-                <button onClick={() => remove(c)} className="p-1 text-slate-400 hover:text-red-600" aria-label="Delete">
+                <button onClick={() => remove(c)} className="h-11 w-9 md:h-7 md:w-7 flex items-center justify-center text-slate-500 hover:text-red-600" aria-label={`Delete ${c.title}`}>
                   <Trash2 size={13} />
                 </button>
               </div>
@@ -105,7 +106,7 @@ export function ChatWorkspace(props: {
       {showList && <div className="md:hidden absolute inset-0 z-10 bg-slate-900/20" onClick={() => setShowList(false)} />}
       <section className="flex-1 min-w-0 flex flex-col bg-white">
         <div className="md:hidden border-b border-slate-200 px-3 py-2">
-          <button onClick={() => setShowList(true)} className="flex items-center gap-1.5 text-sm text-slate-600">
+          <button onClick={() => setShowList(true)} className="flex items-center gap-1.5 min-h-11 text-sm text-slate-600">
             <PanelLeft size={16} /> Conversations
           </button>
         </div>

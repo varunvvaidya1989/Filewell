@@ -90,8 +90,10 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
+              aria-label={t.label}
+              aria-pressed={tab === t.id}
               className={cx(
-                "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium",
+                "flex items-center justify-center gap-1.5 rounded-md px-3 min-h-11 min-w-11 sm:min-h-8 text-sm font-medium",
                 tab === t.id ? "bg-white shadow-sm text-slate-900" : "text-slate-500 hover:text-slate-800",
               )}
             >
@@ -114,12 +116,16 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
                 if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
               }}
               onClick={() => !busy && fileRef.current?.click()}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !busy && (e.preventDefault(), fileRef.current?.click())}
+              role="button"
+              tabIndex={0}
+              aria-label="Upload files"
               className={cx(
                 "cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition",
                 drag ? "border-brand-500 bg-brand-50" : "border-slate-300 hover:border-slate-400 bg-slate-50/50",
               )}
             >
-              <UploadCloud className="mx-auto text-slate-400" size={30} />
+              <UploadCloud className="mx-auto text-slate-500" size={30} />
               <p className="mt-2 text-sm font-medium">Drop files here or click to browse</p>
               <p className="text-xs text-slate-500 mt-1">PDF, TXT, MD, CSV, JSON, HTML · up to 10 MB each</p>
               <input
@@ -173,7 +179,7 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
 
       <div>
         <h2 className="font-semibold mb-3">
-          Sources <span className="text-slate-400 font-normal">({docs.length})</span>
+          Sources <span className="text-slate-500 font-normal">({docs.length})</span>
         </h2>
         {docs.length === 0 ? (
           <EmptyState icon={<FileText size={30} />} title="No sources yet">
@@ -193,10 +199,10 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
                     {d.source_type === "url" && <> · {d.source}</>}
                   </div>
                 </div>
-                <button onClick={() => view(d)} className="p-2 text-slate-400 hover:text-slate-700" aria-label="Preview chunks">
+                <button onClick={() => view(d)} className="h-11 w-11 sm:h-9 sm:w-9 flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={`Preview chunks of ${d.title}`}>
                   <Eye size={16} />
                 </button>
-                <button onClick={() => remove(d)} className="p-2 text-slate-400 hover:text-red-600" aria-label="Delete">
+                <button onClick={() => remove(d)} className="h-11 w-11 sm:h-9 sm:w-9 flex items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${d.title}`}>
                   <Trash2 size={16} />
                 </button>
               </div>
@@ -216,7 +222,7 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
             <div className="overflow-y-auto p-5 space-y-3">
               {preview.chunks.map((c) => (
                 <div key={c.idx} className="rounded-lg border border-slate-200 p-3">
-                  <div className="text-xs text-slate-400 mb-1">Chunk {c.idx + 1}</div>
+                  <div className="text-xs text-slate-500 mb-1">Chunk {c.idx + 1}</div>
                   <p className="text-sm whitespace-pre-wrap text-slate-700">{c.content}</p>
                 </div>
               ))}

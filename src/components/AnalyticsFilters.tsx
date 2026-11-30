@@ -10,7 +10,7 @@ export function AnalyticsFilters({ period, assistantId, assistants }: { period: 
       <select
         value={assistantId}
         onChange={(e) => go(period, e.target.value)}
-        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm"
+        className="rounded-lg border border-slate-300 bg-white px-3 min-h-11 sm:min-h-9 text-base sm:text-sm shadow-sm"
         aria-label="Assistant"
       >
         <option value="">All assistants</option>
@@ -23,7 +23,8 @@ export function AnalyticsFilters({ period, assistantId, assistants }: { period: 
           <button
             key={p}
             onClick={() => go(p, assistantId)}
-            className={cx("rounded-md px-3 py-1.5 text-sm font-medium", p === period ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}
+            aria-pressed={p === period}
+            className={cx("rounded-md px-3 min-h-11 sm:min-h-8 text-sm font-medium", p === period ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}
           >
             {p === "7d" ? "7 days" : p === "30d" ? "30 days" : "90 days"}
           </button>

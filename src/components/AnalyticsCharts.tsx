@@ -57,7 +57,7 @@ export function DailyQuestionsChart({ data }: { data: { day: string; widget: num
             </span>
           ))}
         </div>
-        <button onClick={() => setTable((t) => !t)} className="text-xs font-medium text-brand-600 hover:underline">
+        <button onClick={() => setTable((t) => !t)} aria-pressed={table} className="min-h-11 sm:min-h-7 text-xs font-medium text-brand-700 hover:underline">
           {table ? "Show chart" : "Show as table"}
         </button>
       </div>
@@ -91,7 +91,7 @@ export function DailyQuestionsChart({ data }: { data: { day: string; widget: num
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={GRID} strokeWidth={1} />
-                <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill={AXIS_TEXT}>
+                <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize={12} fill={AXIS_TEXT}>
                   {Number.isInteger(t) ? t : t.toFixed(1)}
                 </text>
               </g>
@@ -120,7 +120,7 @@ export function DailyQuestionsChart({ data }: { data: { day: string; widget: num
                     );
                   })}
                   {i % labelEvery === 0 && (
-                    <text x={cx0} y={H - 8} textAnchor="middle" fontSize={11} fill={AXIS_TEXT}>
+                    <text x={cx0} y={H - 8} textAnchor="middle" fontSize={12} fill={AXIS_TEXT}>
                       {fmtDay(d.day)}
                     </text>
                   )}
@@ -165,23 +165,23 @@ export function HourHeatmap({ data, businessStart, businessEnd }: { data: number
   const total = data.flat().reduce((a, b) => a + b, 0);
   return (
     <div>
-      <div className="overflow-x-auto">
-        <div className="min-w-[520px]">
+      <div className="overflow-x-auto" tabIndex={0} aria-label="Busiest hours heatmap (scrolls sideways)">
+        <div className="min-w-[520px]" role="img" aria-label="Customer questions by weekday and hour">
           <div className="grid gap-[2px]" style={{ gridTemplateColumns: "36px repeat(24, minmax(0, 1fr))" }} onMouseLeave={() => setHover(null)}>
             <div />
             {Array.from({ length: 24 }, (_, h) => (
-              <div key={h} className="text-[10px] text-slate-500 text-center">{h % 3 === 0 ? hourLabel(h) : ""}</div>
+              <div key={h} className="text-xs text-slate-500 text-center">{h % 3 === 0 ? hourLabel(h) : ""}</div>
             ))}
             {data.map((row, d) => (
               <div key={d} className="contents">
-                <div className="text-[11px] text-slate-500 flex items-center">{DOW[d]}</div>
+                <div className="text-xs text-slate-500 flex items-center">{DOW[d]}</div>
                 {row.map((v, h) => (
                   <div
                     key={h}
                     onMouseEnter={() => setHover({ d, h })}
                     className={cx("aspect-square rounded-[3px]", hover?.d === d && hover?.h === h && "ring-2 ring-slate-900")}
                     style={{ background: color(v) }}
-                    aria-label={`${DOW[d]} ${hourLabel(h)}: ${v} questions`}
+                    title={`${DOW[d]} ${hourLabel(h)}: ${v} questions`}
                   />
                 ))}
               </div>

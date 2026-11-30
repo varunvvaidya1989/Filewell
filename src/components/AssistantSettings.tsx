@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Dices, Lock, Shuffle } from "lucide-react";
+import { textOn } from "@/lib/color";
 import { PERSONALITIES, avatarDataUri, pickCharacterName, randomSeed, type PersonalityId } from "@/lib/character";
 import { api } from "@/lib/client";
 import { Badge, Button, Card, Input, Label, Textarea } from "./ui";
@@ -90,7 +91,7 @@ export function AssistantSettings({
                       title="Suggest a unique name"
                       aria-label="Suggest a unique name"
                       onClick={() => set("character_name", pickCharacterName([...takenNames, f.character_name]))}
-                      className="shrink-0 rounded-lg border border-slate-200 px-2.5 text-slate-600 hover:bg-slate-50"
+                      className="shrink-0 rounded-lg border border-slate-300 min-w-11 sm:min-w-9 flex items-center justify-center text-slate-600 hover:bg-slate-50"
                     >
                       <Dices size={16} />
                     </button>
@@ -111,7 +112,7 @@ export function AssistantSettings({
                       key={id}
                       onClick={() => set("personality", id)}
                       className={`text-left rounded-lg border px-3 py-2 transition ${
-                        f.personality === id ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-slate-200 hover:border-slate-300"
+                        f.personality === id ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600 [&_.text-slate-500]:text-slate-700" : "border-slate-200 hover:border-slate-300"
                       }`}
                     >
                       <div className="text-sm font-medium">{PERSONALITIES[id].label}</div>
@@ -139,7 +140,8 @@ export function AssistantSettings({
               <Label hint="Instructions Claude follows in every conversation: tone, scope, escalation rules, what to never say.">System prompt</Label>
               {prompts.length > 0 && (
                 <select
-                  className="mb-1.5 text-xs border border-slate-200 rounded-md px-2 py-1 bg-white text-slate-600"
+                  className="mb-1.5 text-base sm:text-xs border border-slate-300 rounded-md px-2 min-h-11 sm:min-h-7 bg-white text-slate-700"
+                  aria-label="Load saved prompt"
                   value=""
                   onChange={(e) => {
                     const p = prompts.find((x) => x.id === e.target.value);
@@ -153,7 +155,7 @@ export function AssistantSettings({
                 </select>
               )}
             </div>
-            <Textarea rows={10} value={f.system_prompt} onChange={(e) => set("system_prompt", e.target.value)} required className="font-mono text-[13px]" />
+            <Textarea rows={10} value={f.system_prompt} onChange={(e) => set("system_prompt", e.target.value)} required className="font-mono text-base sm:text-[13px]" />
           </label>
           <label className="block">
             <Label hint="First message visitors see in the widget. Markdown supported.">Welcome message</Label>
@@ -174,21 +176,22 @@ export function AssistantSettings({
             <label className="block">
               <Label hint="Buttons, header and chat bubbles.">Brand color</Label>
               <div className="flex gap-2">
-                <input type="color" value={f.brand_color} onChange={(e) => set("brand_color", e.target.value)} className="h-[38px] w-12 rounded-lg border border-slate-200 p-1 bg-white" />
+                <input type="color" value={f.brand_color} onChange={(e) => set("brand_color", e.target.value)} className="h-11 sm:h-9 w-12 rounded-lg border border-slate-300 p-1 bg-white"
+                  aria-label="Pick brand colour" />
                 <Input value={f.brand_color} onChange={(e) => set("brand_color", e.target.value)} pattern="#[0-9a-fA-F]{6}" />
               </div>
             </label>
           </div>
-          <label className={`flex items-center gap-3 ${canWhiteLabel ? "" : "opacity-60"}`}>
-            <input type="checkbox" disabled={!canWhiteLabel} checked={f.hide_branding} onChange={(e) => set("hide_branding", e.target.checked)} className="h-4 w-4 accent-brand-600" />
-            <span className="text-sm">Remove “Powered by Filewell” from the widget</span>
-            {!canWhiteLabel && <Lock size={14} className="text-slate-400" />}
+          <label className={`flex items-center gap-3 min-h-11 ${canWhiteLabel ? "" : "opacity-60"}`}>
+            <input type="checkbox" disabled={!canWhiteLabel} checked={f.hide_branding} onChange={(e) => set("hide_branding", e.target.checked)} className="h-5 w-5 accent-brand-600" />
+            <span className="text-sm">Remove “Powered by Filewell” from the widget (the “AI assistant” label always stays)</span>
+            {!canWhiteLabel && <Lock size={14} className="text-slate-500" />}
           </label>
         </Card>
 
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={saving || nameTaken}>{saving ? "Saving…" : "Save changes"}</Button>
-          {saved && <span className="text-sm text-emerald-600 flex items-center gap-1"><Check size={15} /> Saved</span>}
+          {saved && <span className="text-sm text-emerald-700 flex items-center gap-1"><Check size={15} /> Saved</span>}
           {error && <span className="text-sm text-red-600">{error}</span>}
         </div>
 
@@ -202,12 +205,14 @@ export function AssistantSettings({
       <div className="lg:sticky lg:top-6">
         <p className="text-xs font-medium text-slate-500 mb-2 uppercase tracking-wide">Widget preview</p>
         <div className="rounded-2xl border border-slate-200 bg-white shadow-lg overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: f.brand_color }}>
+          <div className="flex items-center gap-3 px-4 py-3" style={{ background: f.brand_color, color: textOn(f.brand_color) }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={avatar} alt="" className="h-9 w-9 rounded-full object-cover bg-white ring-2 ring-white/40" />
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate">{f.character_name || "Your character"}</div>
-              <div className="text-xs text-white/80 truncate">{f.brand_name || f.name}</div>
+              <div className="text-sm font-semibold truncate">
+                {f.character_name || "Your character"} <span className="ml-1 rounded px-1 text-xs font-semibold ring-1 ring-current/40">AI</span>
+              </div>
+              <div className="text-xs truncate">{f.brand_name || f.name}</div>
             </div>
           </div>
           <div className="p-4 space-y-3 text-sm min-h-48">
@@ -217,12 +222,12 @@ export function AssistantSettings({
               <div className="rounded-2xl rounded-bl-md px-3.5 py-2 bg-slate-50 border border-slate-200 max-w-[85%]">{f.welcome_message || "Hi! How can I help?"}</div>
             </div>
             <div className="flex justify-end">
-              <div className="rounded-2xl rounded-br-md px-3.5 py-2 text-white max-w-[80%]" style={{ background: f.brand_color }}>What are your opening hours?</div>
+              <div className="rounded-2xl rounded-br-md px-3.5 py-2 max-w-[80%]" style={{ background: f.brand_color, color: textOn(f.brand_color) }}>What are your opening hours?</div>
             </div>
           </div>
           <div className="border-t border-slate-200 p-3">
-            <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400">Message {f.character_name || "us"}…</div>
-            {!f.hide_branding && <p className="text-[10px] text-center text-slate-400 mt-2">Powered by Filewell</p>}
+            <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500">Message {f.character_name || "us"}…</div>
+            <p className="text-xs text-center text-slate-500 mt-2">{f.hide_branding ? "AI assistant" : "AI assistant · Powered by Filewell"}</p>
           </div>
         </div>
       </div>

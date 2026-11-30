@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-200: #c7d2fe;
@@ -12,7 +12,29 @@
 }
 
 html, body { background: #ffffff; color: #0f172a; }
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body { -webkit-font-smoothing: antialiased; }
+
+/* Tailwind v4 resets buttons to the default cursor; clickable things should look clickable. */
+button:not(:disabled), [role="button"], [role="switch"], select, summary, label:has(> input[type="checkbox"]) { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+/* Visible keyboard focus everywhere (mouse clicks don't show it). */
+:where(a, button, select, summary, [role="switch"], [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Respect the OS "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .prose-chat { line-height: 1.6; word-wrap: break-word; }
 .prose-chat > * + * { margin-top: 0.6em; }

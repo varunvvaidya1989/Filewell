@@ -25,10 +25,10 @@ export default async function Landing() {
     <div className="bg-white">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/">
+          <Link href="/" className="inline-flex min-h-11 items-center" aria-label="Filewell home">
             <Logo />
           </Link>
-          <nav className="hidden md:flex items-center gap-8 text-sm text-slate-600">
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-8 text-sm text-slate-600">
             <a href="#features" className="hover:text-slate-900">Features</a>
             <a href="#how" className="hover:text-slate-900">How it works</a>
             <a href="#pricing" className="hover:text-slate-900">Pricing</a>
@@ -47,6 +47,7 @@ export default async function Landing() {
         </div>
       </header>
 
+      <main>
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(60%_50%_at_50%_0%,#e0e7ff_0%,transparent_70%)]" />
@@ -130,10 +131,10 @@ export default async function Landing() {
               <div key={s.n} className="rounded-xl border border-white/10 bg-white/5 p-6">
                 <div className="flex items-center justify-between">
                   <s.icon className="text-brand-200" size={22} />
-                  <span className="text-sm text-white/40 font-mono">{s.n}</span>
+                  <span className="text-sm text-white/70 font-mono">{s.n}</span>
                 </div>
                 <h3 className="mt-5 text-lg font-semibold">{s.t}</h3>
-                <p className="mt-2 text-sm text-white/70 leading-relaxed">{s.d}</p>
+                <p className="mt-2 text-sm text-white/80 leading-relaxed">{s.d}</p>
               </div>
             ))}
           </div>
@@ -166,9 +167,9 @@ export default async function Landing() {
               ["How do I put the assistant on a website?", "Copy the one-line script from the Embed tab and paste it before </body>. A chat bubble appears in the corner, styled with your client's brand."],
             ].map(([q, a]) => (
               <details key={q} className="group p-5">
-                <summary className="cursor-pointer list-none flex items-center justify-between font-medium">
+                <summary className="cursor-pointer list-none flex items-center justify-between font-medium min-h-11">
                   {q}
-                  <span className="ml-4 text-slate-400 group-open:rotate-45 transition text-xl leading-none">+</span>
+                  <span className="ml-4 text-slate-500 group-open:rotate-45 transition text-xl leading-none">+</span>
                 </summary>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">{a}</p>
               </details>
@@ -195,6 +196,8 @@ export default async function Landing() {
         </div>
       </section>
 
+      </main>
+
       <footer className="border-t border-slate-200">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm text-slate-500">
           <Logo className="text-sm" />
@@ -215,7 +218,7 @@ function HeroMock() {
           <img src={avatarDataUri(HERO_SEED, "#0e7490")} alt="" className="h-10 w-10 rounded-full bg-white ring-2 ring-white/40" />
           <div>
             <div className="text-sm font-semibold">Ava</div>
-            <div className="text-xs text-white/75">Front-desk assistant · Bloom Dental</div>
+            <div className="text-xs text-white">Front-desk assistant · Bloom Dental</div>
           </div>
         </div>
         <div className="p-4 space-y-3 bg-white text-sm">
@@ -247,7 +250,7 @@ function HeroMock() {
           </div>
         </div>
         <div className="border-t border-slate-200 p-3">
-          <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-400">Message Ava…</div>
+          <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500">Message Ava…</div>
         </div>
       </div>
     </div>

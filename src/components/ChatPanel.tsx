@@ -5,6 +5,7 @@ import { ArrowUp, BookOpen, Square, Sparkles, ChevronDown } from "lucide-react";
 import { streamChat } from "@/lib/client";
 import { Markdown } from "./Markdown";
 import { cx } from "./ui";
+import { textOn } from "@/lib/color";
 
 export type UIMessage = {
   id: string;
@@ -113,7 +114,7 @@ export function ChatPanel(props: {
                       <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
                       <span className="dot h-1.5 w-1.5 rounded-full bg-slate-400" />
                     </span>
-                    {props.character && <span className="text-xs text-slate-400">{props.character.name} is typing…</span>}
+                    {props.character && <span className="text-xs text-slate-500">{props.character.name} is typing…</span>}
                   </span>
                 ) : null
               ) : (
@@ -143,7 +144,8 @@ export function ChatPanel(props: {
                 <button
                   type="button"
                   onClick={() => setShowPrompts((s) => !s)}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  className="flex items-center gap-1 rounded-lg px-2 min-h-11 sm:min-h-8 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  aria-expanded={showPrompts}
                   title="Insert a saved prompt"
                 >
                   <Sparkles size={14} /> Prompts <ChevronDown size={12} />
@@ -188,13 +190,13 @@ export function ChatPanel(props: {
               }}
               placeholder={props.character ? `Message ${props.character.name}…` : "Ask a question…"}
               aria-label="Message"
-              className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm focus:outline-none max-h-[200px]"
+              className="flex-1 resize-none bg-transparent px-2 py-2 text-base sm:text-sm focus:outline-none max-h-[200px]"
             />
             {busy ? (
               <button
                 type="button"
                 onClick={() => abortRef.current?.abort()}
-                className="h-9 w-9 shrink-0 rounded-lg bg-slate-800 text-white flex items-center justify-center"
+                className="h-11 w-11 sm:h-9 sm:w-9 shrink-0 rounded-lg bg-slate-800 text-white flex items-center justify-center"
                 aria-label="Stop generating"
               >
                 <Square size={14} fill="currentColor" />
@@ -203,8 +205,8 @@ export function ChatPanel(props: {
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="h-9 w-9 shrink-0 rounded-lg text-white flex items-center justify-center disabled:opacity-40"
-                style={{ background: color }}
+                className="h-11 w-11 sm:h-9 sm:w-9 shrink-0 rounded-lg flex items-center justify-center disabled:opacity-40"
+                style={{ background: color, color: textOn(color) }}
                 aria-label="Send"
               >
                 <ArrowUp size={18} />
@@ -233,7 +235,7 @@ function Bubble({
   if (role === "user")
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-white shadow-sm" style={{ background: color }}>
+        <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 shadow-sm" style={{ background: color, color: textOn(color) }}>
           {children}
         </div>
       </div>
@@ -259,7 +261,7 @@ function Sources({ sources }: { sources: NonNullable<UIMessage["sources"]> }) {
   const unique = sources.filter((s, i) => sources.findIndex((x) => x.title === s.title) === i);
   return (
     <div className="mt-2 pt-2 border-t border-slate-200">
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 min-h-8">
         <BookOpen size={12} /> {unique.length} source{unique.length === 1 ? "" : "s"}
         <ChevronDown size={12} className={cx("transition", open && "rotate-180")} />
       </button>

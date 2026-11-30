@@ -2,19 +2,20 @@ import { BookOpen } from "lucide-react";
 import type { Message } from "@/lib/db";
 import { Markdown } from "./Markdown";
 import { fmtDate } from "./ui";
+import { textOn } from "@/lib/color";
 
 export function Transcript({ messages, color, avatar }: { messages: Message[]; color: string; avatar?: string }) {
-  if (!messages.length) return <p className="text-sm text-slate-400">No messages.</p>;
+  if (!messages.length) return <p className="text-sm text-slate-500">No messages.</p>;
   return (
     <div className="space-y-4">
       {messages.map((m) => {
         const sources = m.sources ? (JSON.parse(m.sources) as { title: string }[]) : [];
         return m.role === "user" ? (
           <div key={m.id} className="flex flex-col items-end">
-            <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-white text-sm whitespace-pre-wrap" style={{ background: color }}>
+            <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm whitespace-pre-wrap" style={{ background: color, color: textOn(color) }}>
               {m.content}
             </div>
-            <span className="text-[11px] text-slate-400 mt-1">{fmtDate(m.created_at)}</span>
+            <span className="text-xs text-slate-500 mt-1">{fmtDate(m.created_at)}</span>
           </div>
         ) : (
           <div key={m.id} className="flex flex-col items-start">
@@ -30,7 +31,7 @@ export function Transcript({ messages, color, avatar }: { messages: Message[]; c
               )}
             </div>
             </div>
-            <span className={`text-[11px] text-slate-400 mt-1 ${avatar ? "ml-9" : ""}`}>
+            <span className={`text-xs text-slate-500 mt-1 ${avatar ? "ml-9" : ""}`}>
               {fmtDate(m.created_at)}
               {m.output_tokens > 0 && ` · ${m.input_tokens + m.output_tokens} tokens`}
             </span>

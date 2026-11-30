@@ -1,4 +1,5 @@
 import { getAssistantByPublicKey } from "@/lib/assistants";
+import { textOn } from "@/lib/color";
 
 // Public character info for the embed launcher (name, colour, avatar URL).
 export async function GET(req: Request, { params }: { params: Promise<{ key: string }> }) {
@@ -14,6 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
       role: a.character_role,
       brand: a.brand_name || a.name,
       color: a.brand_color,
+      textColor: textOn(a.brand_color),
       avatar: `${origin}/api/widget/${encodeURIComponent(key)}/avatar?v=${encodeURIComponent(a.avatar_seed + a.logo_url)}`,
     },
     { headers },

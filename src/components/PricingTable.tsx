@@ -78,13 +78,14 @@ export function PricingTable(
             <button
               key={c}
               onClick={() => setCycle(c)}
+              aria-pressed={cycle === c}
               className={cx(
-                "rounded-full px-4 py-1.5 text-sm font-medium transition",
+                "rounded-full px-4 min-h-11 sm:min-h-9 text-sm font-medium transition-colors duration-200",
                 cycle === c ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900",
               )}
             >
               {c === "monthly" ? "Monthly" : "Yearly"}
-              {c === "yearly" && <span className={cx("ml-1.5 text-xs", cycle === c ? "text-emerald-300" : "text-emerald-600")}>2 months free</span>}
+              {c === "yearly" && <span className={cx("ml-1.5 text-xs", cycle === c ? "text-emerald-300" : "text-emerald-700")}>2 months free</span>}
             </button>
           ))}
         </div>
@@ -139,7 +140,7 @@ export function PricingTable(
                   <Link
                     href={props.signedIn ? (p.id === "free" ? "/app" : "/app/billing") : "/signup"}
                     className={cx(
-                      "block w-full rounded-lg py-2.5 text-center text-sm font-medium transition",
+                      "block w-full rounded-lg py-3 text-center text-sm font-medium transition-colors duration-200",
                       featured ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-200 hover:bg-slate-50",
                     )}
                   >
@@ -156,7 +157,7 @@ export function PricingTable(
                     onClick={() => subscribe(p.id)}
                     disabled={!!busy || !props.configured}
                     className={cx(
-                      "w-full rounded-lg py-2.5 text-sm font-medium transition disabled:opacity-50",
+                      "w-full rounded-lg py-3 text-sm font-medium transition-colors duration-200 disabled:opacity-50",
                       featured ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-200 hover:bg-slate-50",
                     )}
                   >

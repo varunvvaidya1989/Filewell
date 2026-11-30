@@ -15,7 +15,7 @@ export default async function AssistantLayout({ children, params }: { children: 
   return (
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)] lg:min-h-screen">
       <div className="border-b border-slate-200 bg-white px-4 sm:px-8 pt-5">
-        <Link href="/app" className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
+        <Link href="/app" className="inline-flex items-center gap-1 min-h-11 sm:min-h-6 text-xs text-slate-600 hover:text-slate-900">
           <ChevronLeft size={14} /> All assistants
         </Link>
         <div className="flex items-center gap-3 mt-2 mb-3">

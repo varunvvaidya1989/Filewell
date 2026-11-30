@@ -13,7 +13,7 @@ export const metadata = { title: "Analytics" };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 function Delta({ now, prev, suffix = "" }: { now: number; prev: number; suffix?: string }) {
-  if (!prev && !now) return <span className="text-xs text-slate-400">No activity yet</span>;
+  if (!prev && !now) return <span className="text-xs text-slate-500">No activity yet</span>;
   if (!prev) return <span className="text-xs text-slate-500">New this period</span>;
   const change = suffix ? now - prev : Math.round(((now - prev) / prev) * 100);
   const Icon = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus;
@@ -22,7 +22,7 @@ function Delta({ now, prev, suffix = "" }: { now: number; prev: number; suffix?:
       <Icon size={13} aria-hidden />
       {change > 0 ? "+" : ""}
       {change}
-      {suffix || "%"} <span className="text-slate-400 ml-1">vs previous</span>
+      {suffix || "%"} <span className="text-slate-500 ml-1">vs previous</span>
     </span>
   );
 }
@@ -33,7 +33,7 @@ function Tile({ label, value, hint, delta }: { label: string; value: string; hin
       <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
       <div className="mt-1">{delta}</div>
-      {hint && <div className="mt-1 text-[11px] text-slate-400">{hint}</div>}
+      {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
     </Card>
   );
 }
@@ -68,13 +68,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           label="Answered from knowledge"
           value={k.replies ? `${kbRate(k)}%` : "—"}
           hint="Replies that cited a source"
-          delta={k.replies ? <Delta now={kbRate(k)} prev={pv.replies ? kbRate(pv) : 0} suffix=" pts" /> : <span className="text-xs text-slate-400">No replies yet</span>}
+          delta={k.replies ? <Delta now={kbRate(k)} prev={pv.replies ? kbRate(pv) : 0} suffix=" pts" /> : <span className="text-xs text-slate-500">No replies yet</span>}
         />
         <Tile
           label="After-hours questions"
           value={k.questions ? `${ahRate(k)}%` : "—"}
           hint={`Outside ${BUSINESS_HOURS.days} ${BUSINESS_HOURS.start}am–${BUSINESS_HOURS.end - 12}pm`}
-          delta={k.questions ? <span className="text-xs text-slate-600">{fmt(k.afterHours)} answered while closed</span> : <span className="text-xs text-slate-400">No questions yet</span>}
+          delta={k.questions ? <span className="text-xs text-slate-600">{fmt(k.afterHours)} answered while closed</span> : <span className="text-xs text-slate-500">No questions yet</span>}
         />
       </div>
 
@@ -99,7 +99,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <Card className="overflow-x-auto min-w-0">
+      <Card className="overflow-x-auto min-w-0" tabIndex={0} aria-label="Assistants table">
         <div className="px-5 pt-5 pb-3">
           <h2 className="font-semibold">By assistant</h2>
           <p className="text-xs text-slate-500">Last {PERIODS[period]} days</p>
@@ -136,7 +136,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             ))}
             {!data.assistants.length && (
               <tr>
-                <td colSpan={6} className="px-5 py-6 text-center text-slate-400">No assistants yet.</td>
+                <td colSpan={6} className="px-5 py-6 text-center text-slate-500">No assistants yet.</td>
               </tr>
             )}
           </tbody>
@@ -151,7 +151,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
         {data.gaps.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">No gaps in this period — every reply cited the knowledge base. 🎉</p>
+          <p className="mt-4 text-sm text-slate-500">No gaps in this period: every reply cited the knowledge base.</p>
         ) : (
           <ul className="mt-4 divide-y divide-slate-100">
             {data.gaps.map((g) => (
@@ -163,10 +163,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   </p>
                 </div>
                 <div className="flex gap-3 text-xs font-medium shrink-0">
-                  <Link href={`/app/a/${g.assistant_id}/conversations?c=${g.conversation_id}`} className="text-slate-600 hover:text-slate-900">
+                  <Link href={`/app/a/${g.assistant_id}/conversations?c=${g.conversation_id}`} className="inline-flex items-center min-h-11 sm:min-h-6 text-slate-600 hover:text-slate-900">
                     View chat
                   </Link>
-                  <Link href={`/app/a/${g.assistant_id}/knowledge`} className="inline-flex items-center gap-1 text-brand-600 hover:underline">
+                  <Link href={`/app/a/${g.assistant_id}/knowledge`} className="inline-flex items-center gap-1 min-h-11 sm:min-h-6 text-brand-700 hover:underline">
                     <BookOpen size={12} /> Add knowledge
                   </Link>
                 </div>

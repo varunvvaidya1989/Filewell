@@ -52,7 +52,7 @@ export default async function InboxPage({
             <Link
               key={s}
               href={href({ source: s })}
-              className={cx("rounded-md px-2 py-1 text-xs font-medium capitalize", s === source ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}
+              className={cx("rounded-md px-2.5 min-h-11 sm:min-h-8 inline-flex items-center text-xs font-medium capitalize", s === source ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}
             >
               {s === "app" ? "Playground" : s === "whatsapp" ? "WhatsApp" : s}
             </Link>
@@ -67,8 +67,8 @@ export default async function InboxPage({
                   {c.source === "widget" ? "Widget" : c.source === "whatsapp" ? "WhatsApp" : "Playground"}
                 </Badge>
               </div>
-              <p className="text-xs text-slate-500 truncate mt-0.5">{c.last_message}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-600 truncate mt-0.5">{c.last_message}</p>
+              <p className="text-xs text-slate-600 mt-0.5">
                 {fmtDate(c.updated_at)} · {c.message_count} messages
               </p>
             </Link>

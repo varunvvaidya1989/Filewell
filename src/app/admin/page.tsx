@@ -56,17 +56,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <h2 className="font-semibold">Conversations</h2>
           <form className="flex flex-wrap gap-2">
-            <select name="source" defaultValue={source} className="rounded-lg border border-slate-200 bg-white text-sm px-2">
+            <select name="source" aria-label="Source" defaultValue={source} className="rounded-lg border border-slate-300 bg-white text-base sm:text-sm px-2 min-h-11 sm:min-h-9">
               <option value="all">All sources</option>
               <option value="widget">Widget</option>
               <option value="whatsapp">WhatsApp</option>
               <option value="app">Playground</option>
             </select>
-            <input name="q" defaultValue={q} placeholder="Search messages, assistants, owners…" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm w-full sm:w-64 order-first sm:order-none" />
-            <button className="rounded-lg bg-slate-900 text-white text-sm px-3">Search</button>
+            <input name="q" aria-label="Search conversations" defaultValue={q} placeholder="Search messages, assistants, owners…" className="rounded-lg border border-slate-300 px-3 min-h-11 sm:min-h-9 text-base sm:text-sm w-full sm:w-64 order-first sm:order-none" />
+            <button className="rounded-lg bg-slate-900 text-white text-sm px-4 min-h-11 sm:min-h-9">Search</button>
           </form>
         </div>
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto" tabIndex={0} aria-label="Scrollable table">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase tracking-wide">
               <tr><th className="px-4 py-2.5">Conversation</th><th className="px-4">Assistant</th><th className="px-4">Owner</th><th className="px-4">Source</th><th className="px-4">Msgs</th><th className="px-4">Updated</th></tr>
@@ -74,7 +74,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <tbody className="divide-y divide-slate-100">
               {convs.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 max-w-xs truncate"><Link href={`/admin/conversations/${c.id}`} className="font-medium text-brand-700 hover:underline">{c.title}</Link></td>
+                  <td className="px-4 py-2.5 max-w-xs truncate"><Link href={`/admin/conversations/${c.id}`} className="block py-2 font-medium text-brand-700 hover:underline">{c.title}</Link></td>
                   <td className="px-4">{c.assistant}</td>
                   <td className="px-4 text-slate-500">{c.owner}</td>
                   <td className="px-4"><Badge tone={c.source === "widget" ? "brand" : c.source === "whatsapp" ? "green" : "slate"}>{c.source}</Badge></td>
@@ -82,7 +82,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td className="px-4 text-slate-500 whitespace-nowrap">{fmtDate(c.updated_at)}</td>
                 </tr>
               ))}
-              {!convs.length && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">No conversations found.</td></tr>}
+              {!convs.length && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">No conversations found.</td></tr>}
             </tbody>
           </table>
         </Card>
@@ -90,7 +90,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <section>
         <h2 className="font-semibold mb-3">Users</h2>
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto" tabIndex={0} aria-label="Scrollable table">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase tracking-wide">
               <tr><th className="px-4 py-2.5">User</th><th className="px-4">Plan</th><th className="px-4">Assistants</th><th className="px-4">Messages (month)</th><th className="px-4">Joined</th></tr>

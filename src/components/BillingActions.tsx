@@ -63,7 +63,7 @@ export function BillingDetails({ name, gstin }: { name: string; gstin: string })
       </div>
       <div className="flex items-center gap-3">
         <Button type="submit" variant="secondary">Save billing details</Button>
-        {saved && <span className="text-sm text-emerald-600 flex items-center gap-1"><Check size={15} /> Saved</span>}
+        {saved && <span className="text-sm text-emerald-700 flex items-center gap-1"><Check size={15} /> Saved</span>}
         {error && <span className="text-sm text-red-600">{error}</span>}
       </div>
     </form>

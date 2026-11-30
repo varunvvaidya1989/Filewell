@@ -61,10 +61,10 @@ export function PromptLibrary({ initial }: { initial: SavedPrompt[] }) {
           {prompts.map((p) => (
             <Card key={p.id} className="p-5 flex flex-col">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold">{p.title}</h3>
+                <h2 className="font-semibold">{p.title}</h2>
                 <div className="flex shrink-0">
-                  <button onClick={() => setEditing(p)} className="p-1.5 text-slate-400 hover:text-slate-700" aria-label="Edit"><Pencil size={15} /></button>
-                  <button onClick={() => remove(p)} className="p-1.5 text-slate-400 hover:text-red-600" aria-label="Delete"><Trash2 size={15} /></button>
+                  <button onClick={() => setEditing(p)} className="h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={`Edit ${p.title}`}><Pencil size={15} /></button>
+                  <button onClick={() => remove(p)} className="h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${p.title}`}><Trash2 size={15} /></button>
                 </div>
               </div>
               <p className="text-sm text-slate-600 mt-2 whitespace-pre-wrap line-clamp-5">{p.content}</p>
