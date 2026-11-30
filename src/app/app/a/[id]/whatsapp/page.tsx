@@ -1,6 +1,5 @@
-import { notFound } from "next/navigation";
 import { requireUser, getUserById } from "@/lib/auth";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { requireAssistantPage } from "@/lib/access";
 import { db } from "@/lib/db";
 import { appUrl } from "@/lib/config";
 import { planFor } from "@/lib/plans";
@@ -10,8 +9,7 @@ import { WhatsAppSetup } from "@/components/WhatsAppSetup";
 export default async function WhatsAppPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const a = getOwnedAssistant(user, id);
-  if (!a) notFound();
+  const { assistant: a } = requireAssistantPage(user, id, "manage");
   const ch = channelForAssistant(id);
   const conversations = (db().prepare("SELECT COUNT(*) n FROM conversations WHERE assistant_id = ? AND source = 'whatsapp'").get(id) as { n: number }).n;
   return (

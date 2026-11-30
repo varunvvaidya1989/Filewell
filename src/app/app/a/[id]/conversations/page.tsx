@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Inbox } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { can, requireAssistantPage } from "@/lib/access";
 import { db, type Conversation, type Message } from "@/lib/db";
 import { Badge, EmptyState, cx, fmtDate } from "@/components/ui";
 import { Transcript } from "@/components/Transcript";
@@ -21,16 +20,19 @@ export default async function InboxPage({
   const { id } = await params;
   const sp = await searchParams;
   const user = await requireUser();
-  const a = getOwnedAssistant(user, id);
-  if (!a) notFound();
-  const source = sp.source === "app" || sp.source === "widget" || sp.source === "whatsapp" ? sp.source : "all";
+  const { assistant: a, ctx } = requireAssistantPage(user, id, "inbox");
+  // Playground chats are internal tests; only people who can use the playground see them.
+  const showPlayground = can(ctx, "knowledge");
+  const filters = showPlayground ? (["all", "widget", "whatsapp", "app"] as const) : (["all", "widget", "whatsapp"] as const);
+  const source = (filters as readonly string[]).includes(sp.source || "") ? (sp.source as (typeof filters)[number]) : "all";
   const convs = db()
     .prepare(
       `SELECT c.*, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.role='user' ORDER BY created_at DESC LIMIT 1) AS last_message
-       FROM conversations c WHERE c.assistant_id = ? AND (? = 'all' OR c.source = ?) ORDER BY c.updated_at DESC LIMIT 300`,
+       FROM conversations c WHERE c.assistant_id = ? AND (? = 'all' OR c.source = ?) AND (? = 1 OR c.source != 'app')
+       ORDER BY c.updated_at DESC LIMIT 300`,
     )
-    .all(id, source, source) as Row[];
+    .all(id, source, source, showPlayground ? 1 : 0) as Row[];
   const selected = convs.find((c) => c.id === sp.c) || convs[0];
   const messages = selected
     ? (db().prepare("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC").all(selected.id) as Message[])
@@ -48,7 +50,7 @@ export default async function InboxPage({
     <div className="flex-1 flex flex-col md:flex-row min-h-0 md:h-[calc(100vh-7rem)]">
       <aside className="md:w-80 shrink-0 border-r border-slate-200 bg-white flex flex-col max-h-80 md:max-h-none">
         <div className="p-3 border-b border-slate-200 flex gap-1">
-          {(["all", "widget", "whatsapp", "app"] as const).map((s) => (
+          {filters.map((s) => (
             <Link
               key={s}
               href={href({ source: s })}

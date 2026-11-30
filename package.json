@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit",
     "make-admin": "node scripts/make-admin.mjs",
     "set-plan": "node scripts/set-plan.mjs",
-    "razorpay:plans": "node scripts/razorpay-setup-plans.mjs"
+    "razorpay:plans": "node scripts/razorpay-setup-plans.mjs",
+    "test": "vitest run"
   },
   "engines": {
     "node": ">=20.9"
@@ -40,6 +41,7 @@
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

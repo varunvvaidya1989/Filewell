@@ -103,6 +103,15 @@ CREATE TABLE IF NOT EXISTS whatsapp_seen (
   message_id TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS assistant_access (
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  permissions TEXT NOT NULL DEFAULT '',
+  invited_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (assistant_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS access_user ON assistant_access(user_id);
 CREATE TABLE IF NOT EXISTS prompts (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { route, json, authed, HttpError } from "@/lib/api";
-import { characterNamesTaken, getOwnedAssistant } from "@/lib/assistants";
+import { characterNamesTaken } from "@/lib/assistants";
+import { requireAssistantApi } from "@/lib/access";
 import { PERSONALITIES } from "@/lib/character";
 import { db } from "@/lib/db";
 import { planFor } from "@/lib/plans";
+import { getUserById } from "@/lib/auth";
 
 const patch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -22,12 +24,11 @@ const patch = z.object({
 
 export const PATCH = route<{ id: string }>(async (req, { id }) => {
   const user = await authed();
-  const a = getOwnedAssistant(user, id);
-  if (!a) throw new HttpError(404, "Assistant not found");
+  const { assistant: a } = requireAssistantApi(user, id, "manage");
   const body = patch.parse(await req.json());
   if (body.character_name && characterNamesTaken(a.user_id, a.id).some((n) => n.toLowerCase() === body.character_name!.toLowerCase()))
     throw new HttpError(409, `Another of your assistants is already called "${body.character_name}". Character names must be unique.`);
-  if (body.hide_branding && !planFor(user.plan).whiteLabel) throw new HttpError(402, "Removing Filewell branding requires the Agency plan");
+  if (body.hide_branding && !planFor(getUserById(a.user_id)?.plan).whiteLabel) throw new HttpError(402, "Removing Filewell branding requires the Agency plan");
   const entries = Object.entries(body).filter(([, v]) => v !== undefined);
   if (entries.length) {
     const sets = entries.map(([k]) => `${k} = ?`).join(", ");
@@ -39,8 +40,7 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
 
 export const DELETE = route<{ id: string }>(async (_req, { id }) => {
   const user = await authed();
-  const a = getOwnedAssistant(user, id);
-  if (!a) throw new HttpError(404, "Assistant not found");
+  const { assistant: a } = requireAssistantApi(user, id, "manage");
   db().prepare("DELETE FROM chunks WHERE assistant_id = ?").run(id);
   db().prepare("DELETE FROM assistants WHERE id = ?").run(id);
   return json({ ok: true });

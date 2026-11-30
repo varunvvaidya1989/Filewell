@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { route, json, authed, HttpError } from "@/lib/api";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { requireAssistantApi } from "@/lib/access";
 import { db } from "@/lib/db";
 import { addDocument, extractFromFile, fetchUrl, MAX_FILE_BYTES } from "@/lib/ingest";
 import { assertCanAddDocument } from "@/lib/usage";
@@ -11,7 +11,7 @@ export const maxDuration = 120;
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
   const user = await authed();
-  if (!getOwnedAssistant(user, id)) throw new HttpError(404, "Assistant not found");
+  requireAssistantApi(user, id, "knowledge");
   const docs = db().prepare("SELECT * FROM documents WHERE assistant_id = ? ORDER BY created_at DESC").all(id);
   return json({ documents: docs });
 });
@@ -23,8 +23,7 @@ const jsonBody = z.union([
 
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const user = await authed();
-  const assistant = getOwnedAssistant(user, id);
-  if (!assistant) throw new HttpError(404, "Assistant not found");
+  const { assistant } = requireAssistantApi(user, id, "knowledge");
   const owner = getUserById(assistant.user_id)!;
   assertCanAddDocument(owner);
 

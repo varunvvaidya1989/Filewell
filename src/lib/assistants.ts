@@ -18,13 +18,6 @@ export function listAssistants(userId: string): (Assistant & { doc_count: number
     .all(userId) as (Assistant & { doc_count: number; conv_count: number })[];
 }
 
-export function getOwnedAssistant(user: User, id: string): Assistant | null {
-  const a = db().prepare("SELECT * FROM assistants WHERE id = ?").get(id) as Assistant | undefined;
-  if (!a) return null;
-  if (a.user_id !== user.id && user.role !== "admin") return null;
-  return a;
-}
-
 export function getAssistantByPublicKey(key: string): Assistant | null {
   return (db().prepare("SELECT * FROM assistants WHERE public_key = ?").get(key) as Assistant | undefined) || null;
 }

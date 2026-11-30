@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { route, json, authed, HttpError } from "@/lib/api";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { requireAssistantApi } from "@/lib/access";
 import { channelForAssistant, GraphError, sendHelloWorld } from "@/lib/whatsapp";
 import { rateLimit } from "@/lib/ratelimit";
 
 // Sends Meta's pre-approved "hello_world" template to check the number and token work.
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const user = await authed();
-  if (!getOwnedAssistant(user, id)) throw new HttpError(404, "Assistant not found");
+  requireAssistantApi(user, id, "manage");
   const channel = channelForAssistant(id);
   if (!channel) throw new HttpError(400, "Connect WhatsApp first");
   if (!rateLimit(`wa-test:${id}`, 5, 60_000)) throw new HttpError(429, "Too many test messages — wait a minute");

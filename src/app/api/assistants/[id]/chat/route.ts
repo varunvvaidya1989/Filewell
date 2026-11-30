@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { route, authed, HttpError } from "@/lib/api";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { requireAssistantApi } from "@/lib/access";
 import { getOrCreateConversation, runChatTurn, ndjsonHeaders } from "@/lib/chat";
 import { getUserById } from "@/lib/auth";
 import { assertCanSendMessage } from "@/lib/usage";
@@ -12,8 +12,7 @@ const schema = z.object({ conversationId: z.string().nullish(), message: z.strin
 
 export const POST = route<{ id: string }>(async (req, { id }) => {
   const user = await authed();
-  const assistant = getOwnedAssistant(user, id);
-  if (!assistant) throw new HttpError(404, "Assistant not found");
+  const { assistant } = requireAssistantApi(user, id, "knowledge");
   const body = schema.parse(await req.json());
   const owner = getUserById(assistant.user_id)!;
   assertCanSendMessage(owner);

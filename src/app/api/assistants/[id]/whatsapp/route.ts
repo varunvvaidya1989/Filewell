@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { route, json, authed, HttpError } from "@/lib/api";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { requireAssistantApi } from "@/lib/access";
 import { db, now } from "@/lib/db";
 import { encrypt } from "@/lib/secrets";
 import { channelForAssistant } from "@/lib/whatsapp";
@@ -10,9 +10,7 @@ import { getUserById } from "@/lib/auth";
 
 async function owned(id: string) {
   const user = await authed();
-  const a = getOwnedAssistant(user, id);
-  if (!a) throw new HttpError(404, "Assistant not found");
-  return a;
+  return requireAssistantApi(user, id, "manage").assistant;
 }
 
 const save = z.object({

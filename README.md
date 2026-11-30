@@ -280,6 +280,7 @@ On Railway, deploy from the repository (it detects the Dockerfile), add a **Volu
 | `npm run dev` | Dev server on :3000 |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | Type-check (`tsc --noEmit`) |
+| `npm test` | Run the test suite (Vitest). Needs Node 22, the version in `.nvmrc`, because the tests use the real SQLite driver |
 | `npm run make-admin -- <email>` | Give an existing user the admin role |
 | `npm run set-plan -- <email> <plan>` (`free`, `growth` or `agency`) | Change a user's plan without Razorpay, e.g. for testing. On Fly: `fly ssh console -C "node scripts/set-plan.mjs <email> agency"` |
 | `npm run razorpay:plans` | Create the four Razorpay plans and print their IDs |

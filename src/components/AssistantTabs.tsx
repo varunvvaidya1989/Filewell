@@ -3,17 +3,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "./ui";
 
-export function AssistantTabs({ id }: { id: string }) {
+type Allowed = { playground: boolean; knowledge: boolean; inbox: boolean; manage: boolean };
+
+export function AssistantTabs({ id, allowed }: { id: string; allowed: Allowed }) {
   const path = usePathname();
   const base = `/app/a/${id}`;
   const tabs = [
-    { href: base, label: "Chat" },
-    { href: `${base}/knowledge`, label: "Knowledge" },
-    { href: `${base}/settings`, label: "Persona & brand" },
-    { href: `${base}/embed`, label: "Embed & share" },
-    { href: `${base}/whatsapp`, label: "WhatsApp" },
-    { href: `${base}/conversations`, label: "Inbox" },
-  ];
+    { href: base, label: "Chat", show: allowed.playground },
+    { href: `${base}/knowledge`, label: "Knowledge", show: allowed.knowledge },
+    { href: `${base}/settings`, label: "Persona & brand", show: allowed.manage },
+    { href: `${base}/embed`, label: "Embed & share", show: allowed.manage },
+    { href: `${base}/whatsapp`, label: "WhatsApp", show: allowed.manage },
+    { href: `${base}/conversations`, label: "Inbox", show: allowed.inbox },
+  ].filter((t) => t.show);
   return (
     <nav className="flex gap-1 overflow-x-auto -mb-px" aria-label="Assistant sections">
       {tabs.map((t) => {

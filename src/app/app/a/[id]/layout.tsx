@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getOwnedAssistant } from "@/lib/assistants";
+import { requireAssistantPage, tabsFor } from "@/lib/access";
 import { AssistantTabs } from "@/components/AssistantTabs";
 import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { personalityFor } from "@/lib/character";
@@ -10,8 +9,7 @@ import { personalityFor } from "@/lib/character";
 export default async function AssistantLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const a = getOwnedAssistant(user, id);
-  if (!a) notFound();
+  const { assistant: a, ctx } = requireAssistantPage(user, id);
   return (
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)] lg:min-h-screen">
       <div className="border-b border-slate-200 bg-white px-4 sm:px-8 pt-5">
@@ -27,7 +25,7 @@ export default async function AssistantLayout({ children, params }: { children: 
             </p>
           </div>
         </div>
-        <AssistantTabs id={a.id} />
+        <AssistantTabs id={a.id} allowed={tabsFor(ctx)} />
       </div>
       <div className="flex-1 flex flex-col min-h-0">{children}</div>
     </div>
