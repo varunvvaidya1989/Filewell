@@ -1,0 +1,102 @@
+# Deploys Filewell to Fly.io. Builds run on Fly's remote builders, so nothing is installed locally.
+#
+# One-time setup (see README → Deploy):
+#   Repository → Settings → Secrets and variables → Actions
+#     Variables: FLY_APP_NAME (required, globally unique), FLY_REGION (optional, default bom), FLY_ORG (optional, default personal)
+#     Secrets:   FLY_API_TOKEN (required), ANTHROPIC_API_KEY, and optionally VOYAGE_API_KEY, RAZORPAY_*, ADMIN_EMAILS, APP_URL
+#   Then: Actions → "Deploy to Fly.io" → Run workflow → tick "First-time setup".
+# After that, every push to the default branch deploys automatically.
+name: Deploy to Fly.io
+
+on:
+  push:
+    branches: ["claude/filewell-ai-dashboard-mvp-g6n4d5", "main"]
+  workflow_dispatch:
+    inputs:
+      setup:
+        description: "First-time setup / update secrets (creates the app and volume if missing, pushes secrets)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Skip quietly until the repository is configured for Fly.io.
+    if: ${{ vars.FLY_APP_NAME != '' }}
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_APP: ${{ vars.FLY_APP_NAME }}
+      FLY_REGION: ${{ vars.FLY_REGION || 'bom' }}
+      FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Check configuration
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then echo "::error::Add the FLY_API_TOKEN repository secret."; exit 1; fi
+          sed -i "s/^primary_region = .*/primary_region = \"$FLY_REGION\"/" fly.toml
+
+      - name: Create app and volume (first-time setup)
+        if: ${{ inputs.setup }}
+        run: |
+          if ! flyctl status --app "$FLY_APP" >/dev/null 2>&1; then
+            if ! flyctl apps create "$FLY_APP" --org "$FLY_ORG"; then
+              echo "::error::Couldn't create app '$FLY_APP'. Fly app names are global; choose another FLY_APP_NAME."
+              exit 1
+            fi
+          fi
+          if [ "$(flyctl volumes list --app "$FLY_APP" --json | jq length)" = "0" ]; then
+            flyctl volumes create filewell_data --app "$FLY_APP" --region "$FLY_REGION" --size 1 --yes
+          fi
+
+      - name: Push secrets (first-time setup)
+        if: ${{ inputs.setup }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT }}
+          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+          APP_URL: ${{ secrets.APP_URL }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+          RAZORPAY_PLAN_GROWTH_MONTHLY: ${{ secrets.RAZORPAY_PLAN_GROWTH_MONTHLY }}
+          RAZORPAY_PLAN_GROWTH_YEARLY: ${{ secrets.RAZORPAY_PLAN_GROWTH_YEARLY }}
+          RAZORPAY_PLAN_AGENCY_MONTHLY: ${{ secrets.RAZORPAY_PLAN_AGENCY_MONTHLY }}
+          RAZORPAY_PLAN_AGENCY_YEARLY: ${{ secrets.RAZORPAY_PLAN_AGENCY_YEARLY }}
+        run: |
+          umask 077
+          f="$(mktemp)"
+          # AUTH_SECRET is generated once, on Fly, and never regenerated (it signs sessions and encrypts WhatsApp tokens).
+          if ! flyctl secrets list --app "$FLY_APP" --json | grep -q '"AUTH_SECRET"'; then
+            echo "AUTH_SECRET=$(openssl rand -base64 32)" >> "$f"
+          fi
+          echo "APP_URL=${APP_URL:-https://$FLY_APP.fly.dev}" >> "$f"
+          for name in ANTHROPIC_API_KEY ANTHROPIC_MODEL CLAUDE_EFFORT VOYAGE_API_KEY ADMIN_EMAILS \
+                      RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET \
+                      RAZORPAY_PLAN_GROWTH_MONTHLY RAZORPAY_PLAN_GROWTH_YEARLY RAZORPAY_PLAN_AGENCY_MONTHLY RAZORPAY_PLAN_AGENCY_YEARLY; do
+            value="${!name}"
+            if [ -n "$value" ]; then echo "$name=$value" >> "$f"; fi
+          done
+          echo "Setting: $(cut -d= -f1 "$f" | tr '\n' ' ')"
+          flyctl secrets import --stage --app "$FLY_APP" < "$f"
+          rm -f "$f"
+
+      - name: Deploy
+        run: flyctl deploy --remote-only --ha=false --app "$FLY_APP"
+
+      - name: Smoke test
+        run: |
+          url="https://$FLY_APP.fly.dev"
+          for i in $(seq 1 20); do
+            if curl -fsS "$url/api/health" >/dev/null; then echo "Live at $url"; exit 0; fi
+            sleep 6
+          done
+          echo "::error::$url/api/health did not respond"; exit 1

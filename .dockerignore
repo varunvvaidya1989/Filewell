@@ -5,3 +5,7 @@ data
 .env.*
 !.env.example
 .git
+docs
+.claude
+.github
+README.md

@@ -190,20 +190,51 @@ Filewell keeps its data in a single SQLite file, so deploy it **where the disk p
 
 All of the options below use the included `Dockerfile`.
 
-### Option A — Fly.io (recommended; `fly.toml` uses the Mumbai region, `bom`)
+### Option A — Fly.io with GitHub Actions (recommended)
+
+The repository includes `.github/workflows/fly-deploy.yml`. It builds on Fly's remote builders and deploys to a single machine with a 1 GB volume in Mumbai (`bom`). You don't need to install anything locally.
+
+**1. Fly.io account and token**
+
+1. Sign up at [fly.io](https://fly.io) and add a payment method. Fly requires one even for small apps.
+2. Create an API token that can create apps, for example with `fly tokens create org` if you have the CLI, or from the **Tokens** page of your organization in the Fly dashboard. A *deploy* token is limited to one existing app, so it can't do the first-time setup.
+
+**2. GitHub settings** (repository → *Settings → Secrets and variables → Actions*)
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Variable | `FLY_APP_NAME` | A globally unique name, e.g. `filewell-northstar`. The site will be at `https://<name>.fly.dev` |
+| Variable | `FLY_REGION` | Optional. Defaults to `bom` (Mumbai) |
+| Variable | `FLY_ORG` | Optional. Defaults to `personal` |
+| Secret | `FLY_API_TOKEN` | The token from step 1 |
+| Secret | `ANTHROPIC_API_KEY` | Your Claude API key |
+| Secret | `ADMIN_EMAILS` | Your email, to get the admin console |
+| Secret | `RAZORPAY_*`, `VOYAGE_API_KEY`, `APP_URL` | Optional. Same meaning as in [Environment variables](#environment-variables). `APP_URL` defaults to `https://<name>.fly.dev` |
+
+**3. First deploy.** Go to *Actions → Deploy to Fly.io → Run workflow* and tick **First-time setup**. The workflow:
+
+- creates the app and the `filewell_data` volume if they don't exist;
+- generates `AUTH_SECRET` on Fly the first time only (it's never regenerated, so logins and stored WhatsApp tokens survive redeploys);
+- copies your GitHub secrets to Fly;
+- deploys, then checks that `/api/health` responds.
+
+**4. Afterwards**
+
+- Every push to the default branch deploys automatically.
+- To change a secret, update it in GitHub and run the workflow again with **First-time setup** ticked.
+- Until `FLY_APP_NAME` is set, the workflow skips itself, so pushes don't fail.
+
+**Manual alternative** (with [flyctl](https://fly.io/docs/flyctl/install/) installed):
 
 ```bash
-fly launch --no-deploy                          # pick an app name and region (keeps fly.toml)
-fly volumes create filewell_data --size 1
-fly secrets set AUTH_SECRET=$(openssl rand -base64 32) \
-  APP_URL=https://<your-app>.fly.dev \
-  ANTHROPIC_API_KEY=sk-ant-... \
-  RAZORPAY_KEY_ID=rzp_live_... RAZORPAY_KEY_SECRET=... RAZORPAY_WEBHOOK_SECRET=... \
-  RAZORPAY_PLAN_GROWTH_MONTHLY=plan_... RAZORPAY_PLAN_GROWTH_YEARLY=plan_... \
-  RAZORPAY_PLAN_AGENCY_MONTHLY=plan_... RAZORPAY_PLAN_AGENCY_YEARLY=plan_... \
-  ADMIN_EMAILS=you@example.com
-fly deploy
+fly apps create <your-app>
+fly volumes create filewell_data --app <your-app> --region bom --size 1
+fly secrets set --app <your-app> AUTH_SECRET=$(openssl rand -base64 32) \
+  APP_URL=https://<your-app>.fly.dev ANTHROPIC_API_KEY=sk-ant-... ADMIN_EMAILS=you@example.com
+fly deploy --app <your-app> --ha=false
 ```
+
+Always deploy with `--ha=false`. SQLite lives on one volume, so the app must run as exactly one machine.
 
 ### Option B — Render
 
