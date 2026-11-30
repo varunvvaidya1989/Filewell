@@ -1,4 +1,4 @@
-import { BookOpen, ShieldAlert } from "lucide-react";
+import { BookOpen, ShieldAlert, UserRound } from "lucide-react";
 import type { Message } from "@/lib/db";
 import { Markdown } from "./Markdown";
 import { fmtDate } from "./ui";
@@ -33,7 +33,7 @@ export function GuardNote({ json, align = "start" }: { json: string | null; alig
   );
 }
 
-export function Transcript({ messages, color, avatar }: { messages: Message[]; color: string; avatar?: string }) {
+export function Transcript({ messages, color, avatar }: { messages: (Message & { author_name?: string | null })[]; color: string; avatar?: string }) {
   if (!messages.length) return <p className="text-sm text-slate-500">No messages.</p>;
   return (
     <div className="space-y-4">
@@ -46,6 +46,16 @@ export function Transcript({ messages, color, avatar }: { messages: Message[]; c
             </div>
             <GuardNote json={m.guardrail} align="end" />
             <span className="text-xs text-slate-500 mt-1">{fmtDate(m.created_at)}</span>
+          </div>
+        ) : m.role === "agent" ? (
+          // A person from the business replying during a WhatsApp hand-off.
+          <div key={m.id} className="flex flex-col items-start">
+            <div className={`max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5 bg-white border-2 text-sm whitespace-pre-wrap ${avatar ? "ml-9" : ""}`} style={{ borderColor: color }}>
+              {m.content}
+            </div>
+            <span className={`text-xs text-slate-500 mt-1 inline-flex items-center gap-1 ${avatar ? "ml-9" : ""}`}>
+              <UserRound size={11} /> {m.author_name || "Team member"} · Team · {fmtDate(m.created_at)}
+            </span>
           </div>
         ) : (
           <div key={m.id} className="flex flex-col items-start">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { requireAssistantPage, tabsFor } from "@/lib/access";
+import { needsReplyCount } from "@/lib/handoff";
 import { AssistantTabs } from "@/components/AssistantTabs";
 import { CharacterAvatar } from "@/components/CharacterAvatar";
 import { personalityFor } from "@/lib/character";
@@ -25,7 +26,7 @@ export default async function AssistantLayout({ children, params }: { children: 
             </p>
           </div>
         </div>
-        <AssistantTabs id={a.id} allowed={tabsFor(ctx)} />
+        <AssistantTabs id={a.id} allowed={tabsFor(ctx)} needsReply={tabsFor(ctx).inbox ? needsReplyCount(a.id) : 0} />
       </div>
       <div className="flex-1 flex flex-col min-h-0">{children}</div>
     </div>

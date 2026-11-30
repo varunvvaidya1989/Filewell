@@ -16,7 +16,7 @@ export default async function AdminConversation({ params }: { params: Promise<{ 
     )
     .get(id) as Row | undefined;
   if (!c) notFound();
-  const messages = db().prepare("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at").all(id) as Message[];
+  const messages = db().prepare("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid").all(id) as Message[];
   return (
     <div className="max-w-3xl mx-auto">
       <Link href="/admin" className="text-sm text-slate-500 hover:text-slate-800">← Back to admin</Link>

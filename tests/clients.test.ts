@@ -66,7 +66,8 @@ describe("createInvite", () => {
       createInvite(f.owner, { email: "c@d.example", assistantIds: [f.assistantId], permissions: ["knowledge"], ...over }, APP);
     expect(await status(mk({ email: f.owner.email }))).toBe(400);
     expect(await status(mk({ permissions: [] }))).toBe(400);
-    expect(await status(mk({ permissions: ["manage", "reply"] }))).toBe(400); // not grantable to clients yet
+    expect(await status(mk({ permissions: ["manage"] }))).toBe(400); // clients can never manage
+    expect(await status(mk({ permissions: ["reply"] }))).toBe("ok"); // reply is grantable since WhatsApp hand-off
     expect(await status(mk({ assistantIds: [] }))).toBe(400);
     expect(await status(mk({ assistantIds: [other.assistantId] }))).toBe(404);
   });

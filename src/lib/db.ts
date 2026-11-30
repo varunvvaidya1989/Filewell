@@ -180,6 +180,9 @@ function migrate(conn: Database.Database) {
 
   const dcols = new Set((conn.prepare("PRAGMA table_info(documents)").all() as { name: string }[]).map((c) => c.name));
   if (!dcols.has("added_by")) conn.exec("ALTER TABLE documents ADD COLUMN added_by TEXT");
+  // Original text (kept so documents can be re-split when the splitter improves) and the splitter version used.
+  if (!dcols.has("body")) conn.exec("ALTER TABLE documents ADD COLUMN body TEXT");
+  if (!dcols.has("chunker")) conn.exec("ALTER TABLE documents ADD COLUMN chunker INTEGER NOT NULL DEFAULT 1");
   conn.exec("UPDATE users SET plan = 'agency' WHERE plan = 'pro'");
 
   const cols = new Set((conn.prepare("PRAGMA table_info(assistants)").all() as { name: string }[]).map((c) => c.name));
@@ -199,6 +202,19 @@ function migrate(conn: Database.Database) {
   const mcols = new Set((conn.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name));
   // JSON GuardResult when a guardrail blocked the message or replaced the reply.
   if (!mcols.has("guardrail")) conn.exec("ALTER TABLE messages ADD COLUMN guardrail TEXT");
+  // Human hand-off: who on the business side wrote an 'agent' message.
+  if (!mcols.has("author_id")) conn.exec("ALTER TABLE messages ADD COLUMN author_id TEXT");
+
+  const ccols = new Set((conn.prepare("PRAGMA table_info(conversations)").all() as { name: string }[]).map((c) => c.name));
+  const addC = (name: string, ddl: string) => {
+    if (!ccols.has(name)) conn.exec(`ALTER TABLE conversations ADD COLUMN ${name} ${ddl}`);
+  };
+  // Human hand-off on WhatsApp: 'ai' answers; 'waiting' = customer asked for a person; 'human' = a person took over.
+  addC("mode", "TEXT NOT NULL DEFAULT 'ai'");
+  addC("handoff_at", "INTEGER");
+  addC("handled_by", "TEXT");
+  addC("last_customer_at", "INTEGER");
+  addC("last_agent_at", "INTEGER");
   // Backfill characters for assistants created before characters existed.
   const missing = conn.prepare("SELECT id, user_id FROM assistants WHERE character_name = '' OR avatar_seed = ''").all() as { id: string; user_id: string }[];
   if (missing.length) {
@@ -273,6 +289,10 @@ export type DocumentRow = {
   embedder: string;
   /** User who added the source (null for sources added before client logins). */
   added_by: string | null;
+  /** Original extracted text (null for documents added before it was kept). */
+  body: string | null;
+  /** Version of src/lib/chunking.ts that split this document. */
+  chunker: number;
   created_at: number;
 };
 
@@ -283,6 +303,15 @@ export type Conversation = {
   source: "app" | "widget" | "whatsapp";
   visitor_id: string | null;
   title: string;
+  /** WhatsApp hand-off: "ai" (bot answers), "waiting" (customer asked for a person), "human" (a person took over). */
+  mode: "ai" | "waiting" | "human";
+  handoff_at: number | null;
+  /** User who took over the chat. */
+  handled_by: string | null;
+  /** Last message from the customer (WhatsApp allows free-form replies for 24 hours after it). */
+  last_customer_at: number | null;
+  /** Last reply from a person on the business side. */
+  last_agent_at: number | null;
   created_at: number;
   updated_at: number;
 };
@@ -290,13 +319,16 @@ export type Conversation = {
 export type Message = {
   id: string;
   conversation_id: string;
-  role: "user" | "assistant";
+  /** "agent" = a person on the business side replying during a WhatsApp hand-off. */
+  role: "user" | "assistant" | "agent";
   content: string;
   sources: string | null;
   input_tokens: number;
   output_tokens: number;
   /** JSON GuardResult (see src/lib/guardrails.ts) when a guardrail acted on this message. */
   guardrail: string | null;
+  /** For "agent" messages: the user who wrote it. */
+  author_id: string | null;
   created_at: number;
 };
 

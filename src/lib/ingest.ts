@@ -2,10 +2,11 @@ import "server-only";
 import { db, now } from "./db";
 import { newId } from "./ids";
 import { embed, toBlob } from "./embeddings";
+import { CHUNKER_VERSION, chunkText } from "./chunking";
+
+export { chunkText };
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const CHUNK_CHARS = 1200;
-const CHUNK_OVERLAP = 200;
 
 export function htmlToText(html: string): { title: string; text: string } {
   const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
@@ -67,31 +68,6 @@ export async function fetchUrl(url: string): Promise<{ title: string; text: stri
   return { title: u.hostname + u.pathname, text: body };
 }
 
-export function chunkText(text: string): string[] {
-  const clean = text.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
-  if (!clean) return [];
-  const paras = clean.split(/\n\n/);
-  const chunks: string[] = [];
-  let cur = "";
-  const push = () => {
-    if (cur.trim()) chunks.push(cur.trim());
-  };
-  for (const p of paras) {
-    if (p.length > CHUNK_CHARS) {
-      push();
-      cur = "";
-      for (let i = 0; i < p.length; i += CHUNK_CHARS - CHUNK_OVERLAP) chunks.push(p.slice(i, i + CHUNK_CHARS).trim());
-      continue;
-    }
-    if ((cur + "\n\n" + p).length > CHUNK_CHARS) {
-      push();
-      cur = cur.slice(-CHUNK_OVERLAP) + "\n\n" + p;
-    } else cur = cur ? cur + "\n\n" + p : p;
-  }
-  push();
-  return chunks.filter((c) => c.length > 20);
-}
-
 export async function addDocument(opts: {
   assistantId: string;
   title: string;
@@ -102,16 +78,16 @@ export async function addDocument(opts: {
   addedBy?: string | null;
 }) {
   const id = newId("doc");
-  const chunks = chunkText(opts.text);
+  const chunks = chunkText(opts.text, { csv: /.csv$/i.test(opts.title) });
   if (!chunks.length) throw new Error("No readable text found in this source.");
   const { embedder, vectors } = await embed(chunks.map((c) => `${opts.title}\n${c}`));
   const conn = db();
   const insertDoc = conn.prepare(
-    "INSERT INTO documents (id, assistant_id, title, source_type, source, status, chars, chunk_count, embedder, added_by, created_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)",
+    "INSERT INTO documents (id, assistant_id, title, source_type, source, status, chars, chunk_count, embedder, added_by, body, chunker, created_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?, ?)",
   );
   const insertChunk = conn.prepare("INSERT INTO chunks (document_id, assistant_id, idx, content, embedding) VALUES (?, ?, ?, ?, ?)");
   conn.transaction(() => {
-    insertDoc.run(id, opts.assistantId, opts.title.slice(0, 200), opts.sourceType, opts.source.slice(0, 1000), opts.text.length, chunks.length, embedder, opts.addedBy ?? null, now());
+    insertDoc.run(id, opts.assistantId, opts.title.slice(0, 200), opts.sourceType, opts.source.slice(0, 1000), opts.text.length, chunks.length, embedder, opts.addedBy ?? null, opts.text, CHUNKER_VERSION, now());
     chunks.forEach((c, i) => insertChunk.run(id, opts.assistantId, i, c, toBlob(vectors[i])));
   })();
   return id;

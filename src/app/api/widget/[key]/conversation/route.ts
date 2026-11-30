@@ -11,7 +11,7 @@ export const GET = route<{ key: string }>(async (req, { key }) => {
     .get(sp.get("conversationId"), assistant.id, sp.get("visitorId")) as Conversation | undefined;
   if (!c) return json({ messages: [] });
   const messages = db()
-    .prepare("SELECT id, role, content, sources, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC")
+    .prepare("SELECT id, role, content, sources, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC")
     .all(c.id);
   return json({ messages });
 });

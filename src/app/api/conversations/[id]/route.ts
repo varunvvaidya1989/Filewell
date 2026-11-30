@@ -1,25 +1,25 @@
 import { z } from "zod";
 import { route, json, authed, HttpError } from "@/lib/api";
 import { requireAssistantApi, type Permission } from "@/lib/access";
-import { db, type Conversation } from "@/lib/db";
+import { db, type Conversation, type User } from "@/lib/db";
+import { conversationMessages, handoffState } from "@/lib/conversation-view";
 
 /**
  * Playground chats ("app") belong to whoever tests the knowledge base.
  * Customer chats (widget, WhatsApp) need inbox access to read and `manage` to rename or delete.
  */
-async function load(id: string, action: "read" | "change") {
+async function load(id: string, action: "read" | "change"): Promise<{ c: Conversation; user: User }> {
   const user = await authed();
   const c = db().prepare("SELECT * FROM conversations WHERE id = ?").get(id) as Conversation | undefined;
   if (!c) throw new HttpError(404, "Conversation not found");
   const need: Permission = c.source === "app" ? "knowledge" : action === "read" ? "inbox" : "manage";
   requireAssistantApi(user, c.assistant_id, need, "Conversation not found");
-  return c;
+  return { c, user };
 }
 
 export const GET = route<{ id: string }>(async (_req, { id }) => {
-  const conversation = await load(id, "read");
-  const messages = db().prepare("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC").all(id);
-  return json({ conversation, messages });
+  const { c, user } = await load(id, "read");
+  return json({ conversation: c, messages: conversationMessages(id), handoff: handoffState(c, user) });
 });
 
 export const PATCH = route<{ id: string }>(async (req, { id }) => {

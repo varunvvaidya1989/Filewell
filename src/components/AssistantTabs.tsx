@@ -5,7 +5,7 @@ import { cx } from "./ui";
 
 type Allowed = { playground: boolean; knowledge: boolean; inbox: boolean; manage: boolean };
 
-export function AssistantTabs({ id, allowed }: { id: string; allowed: Allowed }) {
+export function AssistantTabs({ id, allowed, needsReply = 0 }: { id: string; allowed: Allowed; needsReply?: number }) {
   const path = usePathname();
   const base = `/app/a/${id}`;
   const tabs = [
@@ -30,6 +30,9 @@ export function AssistantTabs({ id, allowed }: { id: string; allowed: Allowed })
             )}
           >
             {t.label}
+            {t.label === "Inbox" && needsReply > 0 && (
+              <span className="ml-1.5 rounded-full bg-red-600 text-white px-1.5 text-[11px] leading-4" aria-label={`${needsReply} need a reply`}>{needsReply}</span>
+            )}
           </Link>
         );
       })}

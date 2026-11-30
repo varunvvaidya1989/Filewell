@@ -5,10 +5,11 @@ import { Check, Copy, KeyRound, Link2, Trash2, UserPlus, Users } from "lucide-re
 import { api } from "@/lib/client";
 import { Badge, Button, ButtonLink, Card, EmptyState, Input, Label, fmtDate } from "./ui";
 
-type Perm = "knowledge" | "inbox";
+type Perm = "knowledge" | "inbox" | "reply";
 const PERMS: { id: Perm; label: string; hint: string }[] = [
   { id: "knowledge", label: "Edit knowledge", hint: "Add and remove documents, and test answers in the chat playground" },
   { id: "inbox", label: "Read inbox", hint: "See conversations from the website widget and WhatsApp" },
+  { id: "reply", label: "Reply on WhatsApp", hint: "Take over WhatsApp chats and reply to customers themselves (includes reading the inbox)" },
 ];
 
 type Assistant = { id: string; name: string };

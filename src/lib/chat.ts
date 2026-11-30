@@ -1,11 +1,12 @@
 import "server-only";
 import { db, now, type Assistant, type Conversation, type Message, type User } from "./db";
 import { newId } from "./ids";
-import { retrieve, formatContext, type Source } from "./rag";
+import { retrieveForTurn, formatContext, type Source } from "./rag";
 import { RAG_INSTRUCTIONS, llmConfigured, streamChat, type ChatTurn } from "./llm";
 import { assertCanSendMessage, recordMessageUsage } from "./usage";
 import { characterPrompt } from "./character";
 import { t as tr, type Locale } from "./i18n/widget";
+import { startWaiting } from "./handoff";
 import {
   checkOutput,
   classifyInput,
@@ -24,6 +25,8 @@ export type StreamEvent =
   | { type: "replace"; text: string }
   /** A guardrail acted on this turn (shown to agencies in the playground and inbox). */
   | { type: "guard"; stage: GuardResult["stage"]; verdict: GuardResult["verdict"]; reason: string }
+  /** WhatsApp: the customer asked for a person and the chat was handed to the business. */
+  | { type: "handoff" }
   | { type: "done"; messageId: string }
   | { type: "error"; error: string };
 
@@ -119,11 +122,21 @@ export function runChatTurn(opts: {
         const guardOn = !!assistant.guardrails;
         const demo = !llmConfigured();
 
-        const history = (
+        const rows = (
           conn
-            .prepare("SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at DESC LIMIT ?")
+            .prepare("SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?")
             .all(conversation.id, HISTORY_LIMIT) as Pick<Message, "role" | "content">[]
         ).reverse();
+        // Replies a person sent during a hand-off are part of the business's side of the chat.
+        // Consecutive turns from the same side are merged (several customer messages in a row are common).
+        const history: ChatTurn[] = [];
+        for (const r of rows) {
+          const role = r.role === "user" ? "user" : "assistant";
+          const content = r.role === "agent" ? `(Reply from the team) ${r.content}` : r.content;
+          const prev = history[history.length - 1];
+          if (prev?.role === role) prev.content += `\n\n${content}`;
+          else history.push({ role, content });
+        }
         // History must start with a user turn.
         while (history.length && history[0].role !== "user") history.shift();
 
@@ -156,10 +169,9 @@ export function runChatTurn(opts: {
               })
             : Promise.resolve(null);
 
-        // Short follow-ups ("and on Sunday?") mean little alone, so search with the previous question too.
+        // Short follow-ups ("and on Sunday?") are searched alone and together with the previous question.
         const previousQuestion = [...history].reverse().find((m) => m.role === "user")?.content;
-        const searchText = previousQuestion && userText.length < 80 ? `${previousQuestion}\n${userText}` : userText;
-        const sources = await retrieve(assistant.id, searchText);
+        const sources = await retrieveForTurn(assistant.id, userText, previousQuestion);
         send({
           type: "meta",
           conversationId: conversation.id,
@@ -192,10 +204,15 @@ export function runChatTurn(opts: {
           // Text is held back until the input check allows the message.
           let decided = !guardOn;
           let inputGuard: GuardResult | null = null;
+          // On WhatsApp, a request for a person (in any language) hands the chat to the business.
+          let handoff = false;
           void inputCheck.then((g) => {
             decided = true;
             if (isBlocked(g)) {
               inputGuard = g;
+              gen.abort();
+            } else if (g?.wantsHuman && conversation.source === "whatsapp" && conversation.mode === "ai") {
+              handoff = true;
               gen.abort();
             }
           });
@@ -222,7 +239,7 @@ export function runChatTurn(opts: {
                   break;
                 }
                 pending.push(part.text);
-                if (decided && !inputGuard) flush();
+                if (decided && !inputGuard && !handoff) flush();
               } else if (part.type === "error") {
                 throw part.error;
               } else if (part.type === "abort") {
@@ -231,7 +248,7 @@ export function runChatTurn(opts: {
             }
           } catch (e) {
             // Aborting the generation for a guardrail is expected; anything else is a real error.
-            if (!inputGuard && !leakGuard) throw e;
+            if (!inputGuard && !leakGuard && !handoff) throw e;
           }
 
           await inputCheck; // make sure the input decision is in before deciding what to show
@@ -246,6 +263,15 @@ export function runChatTurn(opts: {
             return;
           }
           saveUser(null);
+          if (handoff) {
+            // Acknowledge, pause the assistant, and flag the chat for the business in the inbox.
+            startWaiting(conversation.id);
+            const text = tr(locale, "handoffAck", { brand });
+            send({ type: "text", text });
+            send({ type: "handoff" });
+            send({ type: "done", messageId: saveAssistant(text, [], { input: 0, output: 0 }, null) });
+            return;
+          }
 
           if (leakGuard) {
             outputGuard = leakGuard;

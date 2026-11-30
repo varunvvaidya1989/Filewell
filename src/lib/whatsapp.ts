@@ -8,6 +8,8 @@ import { getUserById } from "./auth";
 import { planFor } from "./plans";
 import { rateLimit } from "./ratelimit";
 import { localeFromText, resolveLocale, t } from "./i18n/widget";
+import { handBack, handoffExpired, noteCustomerMessage, replyWindowOpen, saveAgentMessage, saveCustomerMessage, startWaiting, wantsHuman } from "./handoff";
+import { HttpError } from "./api";
 
 /**
  * WhatsApp channel via Meta's WhatsApp Cloud API.
@@ -201,8 +203,51 @@ async function handleMessage(channel: WhatsAppChannel, msg: InboundMessage, name
   if (!rateLimit(`wa:${channel.assistant_id}:${msg.from}`, 15, 60_000)) return;
 
   const conversation = conversationFor(assistant, msg.from, name);
-  const { text: answer, error } = await collectReply(runChatTurn({ assistant, owner, conversation, userText: text.slice(0, 4000), locale }));
+  const customerText = text.slice(0, 4000);
+
+  // A person is handling (or was asked to handle) this chat: store the message for them and stay quiet,
+  // unless nobody from the business has replied for a while, in which case the assistant takes it back.
+  if (conversation.mode !== "ai") {
+    if (!handoffExpired(conversation)) {
+      saveCustomerMessage(conversation, customerText);
+      return;
+    }
+    handBack(conversation.id);
+    conversation.mode = "ai";
+  }
+  noteCustomerMessage(conversation.id);
+
+  // "Can I talk to a person?" (fixed phrases; the guardrail model also detects this in any language).
+  if (wantsHuman(customerText)) {
+    saveCustomerMessage(conversation, customerText);
+    startWaiting(conversation.id);
+    const ack = t(locale, "handoffAck", { brand: assistant.brand_name || assistant.name });
+    conn.prepare("INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES (?, ?, 'assistant', ?, ?)").run(newId("msg"), conversation.id, ack, now());
+    await sendText(channel, msg.from, ack);
+    return;
+  }
+
+  const { text: answer, error } = await collectReply(runChatTurn({ assistant, owner, conversation, userText: customerText, locale }));
   const reply = error && !answer ? t(locale, "cantAnswerNow") : toWhatsApp(answer);
   await sendText(channel, msg.from, reply);
   conn.prepare("UPDATE whatsapp_channels SET last_error = NULL WHERE assistant_id = ?").run(channel.assistant_id);
+}
+
+/**
+ * A person on the business side replies to a WhatsApp customer from the inbox.
+ * Taking over is implicit: the assistant stays quiet in this chat until it's handed back.
+ */
+export async function sendAgentReply(conversation: Conversation, author: User, text: string): Promise<string> {
+  if (conversation.source !== "whatsapp" || !conversation.visitor_id) throw new HttpError(400, "Replies can only be sent in WhatsApp conversations.");
+  if (!replyWindowOpen(conversation))
+    throw new HttpError(409, "WhatsApp only allows replies within 24 hours of the customer's last message. Wait for them to write again.");
+  const channel = channelForAssistant(conversation.assistant_id);
+  if (!channel || !channel.enabled) throw new HttpError(409, "WhatsApp isn't connected for this assistant.");
+  try {
+    await sendText(channel, conversation.visitor_id, text);
+  } catch (e) {
+    if (e instanceof GraphError) throw new HttpError(502, `WhatsApp didn't accept the message: ${e.message}`);
+    throw e;
+  }
+  return saveAgentMessage(conversation.id, author.id, text);
 }

@@ -14,8 +14,8 @@ import { HttpError } from "./api";
  */
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-/** Permissions an agency can give clients today. `reply` arrives with WhatsApp hand-off. */
-export const CLIENT_PERMISSIONS = ["knowledge", "inbox"] as const satisfies readonly Permission[];
+/** Permissions an agency can give clients (never `manage`). */
+export const CLIENT_PERMISSIONS = ["knowledge", "inbox", "reply"] as const satisfies readonly Permission[];
 export type ClientPermission = (typeof CLIENT_PERMISSIONS)[number];
 
 /** Errors from this module carry an HTTP status; API routes return them as-is. */

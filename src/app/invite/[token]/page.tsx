@@ -7,7 +7,7 @@ import { InviteAccept } from "@/components/InviteAccept";
 export const metadata = { title: "Accept invite", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const PERM_LABELS: Record<string, string> = { knowledge: "update its knowledge", inbox: "read its conversations" };
+const PERM_LABELS: Record<string, string> = { knowledge: "update its knowledge", inbox: "read its conversations", reply: "reply to its WhatsApp customers" };
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
