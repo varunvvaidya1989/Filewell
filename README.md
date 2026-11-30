@@ -289,6 +289,6 @@ On Railway, deploy from the repository (it detects the Dockerfile), add a **Volu
 | `npm run lint` | Type-check (`tsc --noEmit`) |
 | `npm test` | Run the test suite (Vitest). Needs Node 22, the version in `.nvmrc`, because the tests use the real SQLite driver |
 | `npm run make-admin -- <email>` | Give an existing user the admin role |
-| `npm run set-plan -- <email> <plan>` (`free`, `growth` or `agency`) | Change a user's plan without Razorpay, e.g. for testing. On Fly: `fly ssh console -C "node scripts/set-plan.mjs <email> agency"` |
+| `npm run set-plan -- <email> <plan>` (`free`, `growth` or `agency`) | Change a user's plan without Razorpay, e.g. for testing. On Fly, run **Actions → Admin: set plan** in GitHub (it needs the same `FLY_APP_NAME` variable and `FLY_API_TOKEN` secret as the deploy workflow), or from your computer: `fly ssh console -a <app> -C "env DATABASE_PATH=/data/filewell.db node /app/scripts/set-plan.mjs <email> agency"` |
 | `npm run reset-link -- <email>` | Print a single-use password reset link (24 hours) for any account, e.g. an agency owner who forgot their password. Uses `APP_URL` for the link. On Fly: `fly ssh console -C "node scripts/reset-link.mjs <email>"` |
 | `npm run razorpay:plans` | Create the four Razorpay plans and print their IDs |

@@ -1,0 +1,67 @@
+# Sets a user's plan on the live Fly.io app, using scripts/set-plan.mjs on the machine.
+# Run it from: Actions → "Admin: set plan" → Run workflow.
+#
+# Needs the same repository settings as the deploy workflow:
+#   Variable FLY_APP_NAME (the Fly app) and secret FLY_API_TOKEN.
+#
+# This only changes the plan in the database. It does not create a Razorpay subscription,
+# so a later Razorpay event for that user can change the plan again.
+name: "Admin: set plan"
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Email of an existing account"
+        type: string
+        required: true
+      plan:
+        description: "Plan to set"
+        type: choice
+        options: [free, growth, agency]
+        required: true
+
+concurrency:
+  group: admin-set-plan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  set-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_APP: ${{ vars.FLY_APP_NAME }}
+      # Inputs go through env vars, never straight into the shell script.
+      EMAIL: ${{ inputs.email }}
+      PLAN: ${{ inputs.plan }}
+    steps:
+      - name: Check settings and inputs
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then echo "::error::Add the FLY_API_TOKEN repository secret."; exit 1; fi
+          if [ -z "$FLY_APP" ]; then echo "::error::Add the FLY_APP_NAME repository variable (your Fly app's name)."; exit 1; fi
+          EMAIL="$(printf '%s' "$EMAIL" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          # Strict pattern: no spaces or quotes, so the email can't change the remote command.
+          if ! printf '%s' "$EMAIL" | grep -Eq '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$'; then
+            echo "::error::'$EMAIL' doesn't look like an email address."; exit 1
+          fi
+          case "$PLAN" in free|growth|agency) ;; *) echo "::error::Plan must be free, growth or agency."; exit 1 ;; esac
+          echo "EMAIL=$EMAIL" >> "$GITHUB_ENV"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Set plan on Fly
+        run: |
+          out="$(flyctl ssh console --app "$FLY_APP" \
+            -C "env DATABASE_PATH=/data/filewell.db node /app/scripts/set-plan.mjs $EMAIL $PLAN" 2>&1)" || { echo "$out"; exit 1; }
+          echo "$out"
+          if printf '%s' "$out" | grep -q "No user with email"; then
+            echo "::error::No account with email $EMAIL on $FLY_APP. They need to sign up first."; exit 1
+          fi
+          if ! printf '%s' "$out" | grep -q "is now on the $PLAN plan"; then
+            echo "::error::The script didn't confirm the change; see the output above."; exit 1
+          fi
+          echo "### $EMAIL is now on the **$PLAN** plan ($FLY_APP)" >> "$GITHUB_STEP_SUMMARY"
