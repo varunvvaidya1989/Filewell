@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Link2, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, Copy, KeyRound, Link2, Trash2, UserPlus, Users } from "lucide-react";
 import { api } from "@/lib/client";
 import { Badge, Button, ButtonLink, Card, EmptyState, Input, Label, fmtDate } from "./ui";
 
@@ -12,7 +12,7 @@ const PERMS: { id: Perm; label: string; hint: string }[] = [
 ];
 
 type Assistant = { id: string; name: string };
-type Client = { id: string; name: string; email: string; access: { assistantId: string; assistantName: string; permissions: Perm[] }[] };
+type Client = { id: string; name: string; email: string; isClientAccount: boolean; access: { assistantId: string; assistantName: string; permissions: Perm[] }[] };
 type Invite = { id: string; email: string; assistants: string[]; permissions: string[]; createdAt: number; expiresAt: number };
 
 export function ClientsManager(props: {
@@ -24,6 +24,18 @@ export function ClientsManager(props: {
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [resetLinks, setResetLinks] = useState<Record<string, string>>({});
+
+  async function makeResetLink(c: Client) {
+    if (!confirm(`Create a password reset link for ${c.email}? Any earlier reset link for them stops working.`)) return;
+    setError("");
+    try {
+      const { reset } = await api<{ reset: { url: string } }>(`/api/clients/${c.id}/reset-link`, { method: "POST" });
+      setResetLinks((m) => ({ ...m, [c.id]: reset.url }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   if (props.seats.limit <= 0)
     return (
@@ -65,13 +77,27 @@ export function ClientsManager(props: {
                     <div className="font-medium truncate">{c.name || c.email}</div>
                     <div className="text-xs text-slate-500 truncate">{c.email}</div>
                   </div>
-                  <Button
-                    variant="danger"
-                    onClick={() => confirm(`Remove ${c.email} from all your assistants? They won't be able to see them any more.`) && run(() => api(`/api/clients/${c.id}`, { method: "DELETE" }))}
-                  >
-                    <Trash2 size={15} /> Remove
-                  </Button>
+                  <div className="flex gap-2 flex-wrap">
+                    {c.isClientAccount && (
+                      <Button variant="secondary" onClick={() => makeResetLink(c)}>
+                        <KeyRound size={15} /> Reset password
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      onClick={() => confirm(`Remove ${c.email} from all your assistants? They won't be able to see them any more.`) && run(() => api(`/api/clients/${c.id}`, { method: "DELETE" }))}
+                    >
+                      <Trash2 size={15} /> Remove
+                    </Button>
+                  </div>
                 </div>
+                {resetLinks[c.id] && (
+                  <LinkBox
+                    title={`Password reset link for ${c.email}`}
+                    note="Send it to them. It works once, expires in 24 hours, and won't be shown again. Setting a new password logs them out everywhere else."
+                    url={resetLinks[c.id]}
+                  />
+                )}
                 <table className="mt-3 w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-slate-500">
@@ -143,7 +169,6 @@ function InviteForm({ assistants, full }: { assistants: Assistant[]; full: boole
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState<{ url: string; email: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -155,7 +180,6 @@ function InviteForm({ assistants, full }: { assistants: Assistant[]; full: boole
       const { invite } = await api<{ invite: { url: string } }>("/api/clients", { method: "POST", json: { email, assistantIds: chosen, permissions: perms } });
       setLink({ url: invite.url, email });
       setEmail("");
-      setCopied(false);
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -173,23 +197,11 @@ function InviteForm({ assistants, full }: { assistants: Assistant[]; full: boole
       <p className="text-sm text-slate-500 mt-0.5">You&apos;ll get a link to send them. It works once and expires in 7 days.</p>
 
       {link && (
-        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-          <p className="text-sm font-medium text-emerald-900 flex items-center gap-1.5"><Link2 size={15} /> Invite link for {link.email}</p>
-          <p className="text-xs text-emerald-800 mt-0.5">Copy it now and send it by email or WhatsApp. For security it won&apos;t be shown again.</p>
-          <div className="mt-2 flex gap-2">
-            <Input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" className="font-mono text-xs" />
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={async () => {
-                await navigator.clipboard.writeText(link.url);
-                setCopied(true);
-              }}
-            >
-              {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
-            </Button>
-          </div>
-        </div>
+        <LinkBox
+          title={`Invite link for ${link.email}`}
+          note="Copy it now and send it by email or WhatsApp. For security it won't be shown again."
+          url={link.url}
+        />
       )}
 
       <form onSubmit={submit} className="mt-4 space-y-4">
@@ -232,5 +244,29 @@ function InviteForm({ assistants, full }: { assistants: Assistant[]; full: boole
         </div>
       </form>
     </Card>
+  );
+}
+
+/** A one-time link with a copy button (invite or password reset). */
+function LinkBox({ title, note, url }: { title: string; note: string; url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+      <p className="text-sm font-medium text-emerald-900 flex items-center gap-1.5"><Link2 size={15} /> {title}</p>
+      <p className="text-xs text-emerald-800 mt-0.5">{note}</p>
+      <div className="mt-2 flex gap-2">
+        <Input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={title} className="font-mono text-xs" />
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={async () => {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+          }}
+        >
+          {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+    </div>
   );
 }

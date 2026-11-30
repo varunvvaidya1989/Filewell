@@ -76,12 +76,24 @@ export async function endSession() {
   (await cookies()).delete(COOKIE);
 }
 
+/**
+ * A session stays valid unless the password was reset after it was issued.
+ * JWT "iat" is in whole seconds, so compare at second precision.
+ */
+export function sessionStillValid(issuedAtSeconds: number | undefined, user: Pick<User, "password_changed_at">): boolean {
+  if (!user.password_changed_at) return true;
+  if (!issuedAtSeconds) return false;
+  return issuedAtSeconds >= Math.floor(user.password_changed_at / 1000);
+}
+
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return (payload.sub && getUserById(payload.sub)) || null;
+    const user = payload.sub ? getUserById(payload.sub) : undefined;
+    if (!user || !sessionStillValid(payload.iat, user)) return null;
+    return user;
   } catch {
     return null;
   }

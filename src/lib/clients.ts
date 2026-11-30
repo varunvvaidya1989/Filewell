@@ -233,21 +233,23 @@ export type ClientSummary = {
   id: string;
   name: string;
   email: string;
+  /** False for agencies you shared with: only client accounts can have their password reset by you. */
+  isClientAccount: boolean;
   access: { assistantId: string; assistantName: string; permissions: ClientPermission[] }[];
 };
 
 export function listClients(ownerId: string): ClientSummary[] {
   const rows = db()
     .prepare(
-      `SELECT u.id, u.name, u.email, a.id AS assistant_id, a.name AS assistant_name, x.permissions
+      `SELECT u.id, u.name, u.email, u.account_type, a.id AS assistant_id, a.name AS assistant_name, x.permissions
        FROM assistant_access x JOIN assistants a ON a.id = x.assistant_id JOIN users u ON u.id = x.user_id
        WHERE a.user_id = ? AND x.user_id != ? AND x.permissions != ''
        ORDER BY u.email, a.name`,
     )
-    .all(ownerId, ownerId) as { id: string; name: string; email: string; assistant_id: string; assistant_name: string; permissions: string }[];
+    .all(ownerId, ownerId) as { id: string; name: string; email: string; account_type: string; assistant_id: string; assistant_name: string; permissions: string }[];
   const byId = new Map<string, ClientSummary>();
   for (const r of rows) {
-    const c = byId.get(r.id) || { id: r.id, name: r.name, email: r.email, access: [] };
+    const c = byId.get(r.id) || { id: r.id, name: r.name, email: r.email, isClientAccount: r.account_type === "client", access: [] };
     c.access.push({
       assistantId: r.assistant_id,
       assistantName: r.assistant_name,

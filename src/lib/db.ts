@@ -126,6 +126,16 @@ CREATE TABLE IF NOT EXISTS invites (
   revoked_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS invites_owner ON invites(owner_id, created_at);
+CREATE TABLE IF NOT EXISTS password_resets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS resets_user ON password_resets(user_id);
 CREATE TABLE IF NOT EXISTS prompts (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -165,6 +175,8 @@ function migrate(conn: Database.Database) {
   addU("pending_subscription_id", "TEXT");
   // Client logins: accounts created from an agency's invite link are 'client' accounts.
   addU("account_type", "TEXT NOT NULL DEFAULT 'owner'");
+  // Sessions issued before this time are rejected (set when a password is reset).
+  addU("password_changed_at", "INTEGER");
 
   const dcols = new Set((conn.prepare("PRAGMA table_info(documents)").all() as { name: string }[]).map((c) => c.name));
   if (!dcols.has("added_by")) conn.exec("ALTER TABLE documents ADD COLUMN added_by TEXT");
@@ -209,6 +221,8 @@ export type User = {
   billing_name: string | null;
   /** Subscription created at checkout but not yet confirmed. */
   pending_subscription_id: string | null;
+  /** Unix ms of the last password reset; older sessions are signed out. */
+  password_changed_at: number | null;
   created_at: number;
 };
 
