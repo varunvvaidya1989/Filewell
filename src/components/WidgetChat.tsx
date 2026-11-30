@@ -1,9 +1,44 @@
 "use client";
 import { useEffect, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Download, RotateCcw, Share, X } from "lucide-react";
 import { ChatPanel, type UIMessage } from "./ChatPanel";
 import { textOn } from "@/lib/color";
 import { fmt, type Locale, type WidgetStrings } from "@/lib/i18n/widget";
+
+/** Chrome/Edge's install prompt event (not in TypeScript's DOM types yet). */
+type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
+/**
+ * Lets visitors install the share link as an app: Android and desktop Chrome/Edge get the
+ * browser's install prompt; iPhone and iPad get a "Share → Add to Home Screen" hint.
+ * Nothing is offered inside the website pop-up (iframe) or once the app is installed.
+ */
+function useInstall(publicKey: string) {
+  const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
+  const [ios, setIos] = useState(false);
+  useEffect(() => {
+    const embedded = window.self !== window.top || new URLSearchParams(location.search).has("embed");
+    if (embedded) return;
+    const scope = `/widget/${encodeURIComponent(publicKey)}`;
+    // Offline screen for the installed app; failures just mean no offline screen.
+    navigator.serviceWorker?.register(`${scope}/sw.js`, { scope }).catch(() => {});
+    const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (standalone) return;
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setPrompt(e as InstallPromptEvent);
+    };
+    const onInstalled = () => setPrompt(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    setIos(/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, [publicKey]);
+  return { prompt, setPrompt, ios };
+}
 
 const store = {
   get(k: string) {
@@ -45,6 +80,16 @@ export function WidgetChat(props: {
   const [initial, setInitial] = useState<UIMessage[]>([]);
   const [key, setKey] = useState(0);
   const convKey = `fw_conv_${props.publicKey}`;
+  const install = useInstall(props.publicKey);
+  const [iosHint, setIosHint] = useState(false);
+
+  async function onInstall() {
+    if (install.prompt) {
+      await install.prompt.prompt();
+      await install.prompt.userChoice.catch(() => null);
+      install.setPrompt(null);
+    } else if (install.ios) setIosHint((v) => !v);
+  }
 
   useEffect(() => {
     let v = store.get("fw_visitor");
@@ -109,10 +154,24 @@ export function WidgetChat(props: {
             </svg>
           </a>
         )}
+        {(install.prompt || install.ios) && (
+          <button onClick={onInstall} title={s.installApp} aria-label={s.installApp} className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
+            <Download size={17} />
+          </button>
+        )}
         <button onClick={reset} title={s.startNew} aria-label={s.newConversation} className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
           <RotateCcw size={16} />
         </button>
       </header>
+      {iosHint && (
+        <div role="status" className="flex items-start gap-2 px-4 py-2.5 text-sm bg-slate-50 border-b border-slate-200 text-slate-700">
+          <Share size={16} className="mt-0.5 shrink-0" aria-hidden />
+          <p className="flex-1">{s.installIos}</p>
+          <button onClick={() => setIosHint(false)} aria-label={s.dismiss} className="h-8 w-8 -mr-1 flex items-center justify-center rounded-md hover:bg-slate-200">
+            <X size={14} />
+          </button>
+        </div>
+      )}
       <div className="flex-1 min-h-0">
         {ready && visitorId && (
           <ChatPanel

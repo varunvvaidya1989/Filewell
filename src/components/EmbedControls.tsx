@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { api } from "@/lib/client";
 import { Button, Card } from "./ui";
+import { ShareKit } from "./ShareKit";
 
 function CopyBlock({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -28,7 +29,14 @@ function CopyBlock({ value, label }: { value: string; label: string }) {
   );
 }
 
-export function EmbedControls(props: { assistantId: string; publicKey: string; enabled: boolean; appUrl: string; brandColor: string }) {
+export function EmbedControls(props: {
+  assistantId: string;
+  publicKey: string;
+  enabled: boolean;
+  appUrl: string;
+  brandColor: string;
+  app: { characterName: string; brand: string; iconVersion: string; language: string };
+}) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(props.enabled);
   const [key, setKey] = useState(props.publicKey);
@@ -44,7 +52,7 @@ export function EmbedControls(props: { assistantId: string; publicKey: string; e
   }
 
   async function rotate() {
-    if (!confirm("Rotate the public key? Existing embeds and share links will stop working until updated.")) return;
+    if (!confirm("Rotate the public key? Existing embeds, share links, installed apps and printed QR codes will stop working.")) return;
     const r = await api<{ public_key: string }>(`/api/assistants/${props.assistantId}/rotate-key`, { method: "POST" });
     setKey(r.public_key);
   }
@@ -81,6 +89,8 @@ export function EmbedControls(props: { assistantId: string; publicKey: string; e
           </a>
         </div>
       </Card>
+
+      <ShareKit publicKey={key} shareUrl={shareUrl} enabled={enabled} {...props.app} />
 
       <Card className="p-5 flex items-center justify-between gap-4 flex-wrap">
         <div>

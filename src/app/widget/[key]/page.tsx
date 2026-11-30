@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { getAssistantByPublicKey } from "@/lib/assistants";
 import { getUserById } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { WidgetChat } from "@/components/WidgetChat";
 import { avatarSrc } from "@/components/CharacterAvatar";
 import { channelForAssistant } from "@/lib/whatsapp";
 import { resolveLocale, t, welcomeFor, widgetStrings } from "@/lib/i18n/widget";
+import { appNames, appPaths, iconVersion } from "@/lib/app-install";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,26 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const a = getAssistantByPublicKey((await params).key);
   if (!a) return { title: { absolute: "Chat" }, robots: { index: false } };
   const locale = await localeFor(a.widget_language, await searchParams);
-  return { title: { absolute: `${t(locale, "chatWith", { name: a.character_name })} · ${a.brand_name || a.name}` }, robots: { index: false } };
+  const p = appPaths(a.public_key);
+  const v = iconVersion(a);
+  return {
+    title: { absolute: `${t(locale, "chatWith", { name: a.character_name })} · ${a.brand_name || a.name}` },
+    robots: { index: false },
+    // The share link is also an installable app (Android, desktop Chrome/Edge, iPhone "Add to Home Screen").
+    ...(a.widget_enabled
+      ? {
+          manifest: p.manifest,
+          icons: { icon: p.icon(192, v), apple: p.icon(180, v) },
+          appleWebApp: { capable: true, title: appNames(a).shortName, statusBarStyle: "default" as const },
+        }
+      : {}),
+  };
+}
+
+/** Phones tint the browser bar and the installed app's title bar with the brand colour. */
+export async function generateViewport({ params }: Props): Promise<Viewport> {
+  const a = getAssistantByPublicKey((await params).key);
+  return { width: "device-width", initialScale: 1, themeColor: a?.brand_color || "#ffffff" };
 }
 
 export default async function WidgetPage({ params, searchParams }: Props) {

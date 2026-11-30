@@ -37,6 +37,22 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   const changes: Record<string, unknown> = { ...body };
   if (body.welcome_message !== undefined && body.welcome_message !== a.welcome_message && body.welcome_translations === undefined)
     changes.welcome_translations = {};
+
+  // Renaming the character also renames it in the welcome message and its translations
+  // ("Hi, I'm Leo!" → "Hi, I'm Asha!"), unless the welcome message is being edited in the same save.
+  const newName = body.character_name?.trim();
+  if (newName && a.character_name && newName !== a.character_name && (body.welcome_message === undefined || body.welcome_message === a.welcome_message)) {
+    const escaped = a.character_name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu");
+    changes.welcome_message = a.welcome_message.replace(re, newName);
+    if (body.welcome_translations === undefined) {
+      let current: Record<string, string> = {};
+      try {
+        current = JSON.parse(a.welcome_translations || "{}");
+      } catch {}
+      changes.welcome_translations = Object.fromEntries(Object.entries(current).map(([l, text]) => [l, String(text).replace(re, newName)]));
+    }
+  }
   if (changes.welcome_translations !== undefined) changes.welcome_translations = JSON.stringify(changes.welcome_translations);
   const entries = Object.entries(changes).filter(([, v]) => v !== undefined);
   if (entries.length) {

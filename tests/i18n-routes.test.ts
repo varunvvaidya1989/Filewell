@@ -138,3 +138,28 @@ describe("language settings", () => {
     expect(((await res.json()) as { error: string }).error).toContain("AI_GATEWAY_API_KEY");
   });
 });
+
+describe("renaming the character", () => {
+  it("updates the name in the welcome message and its translations", async () => {
+    const f = seed();
+    db().prepare("UPDATE assistants SET character_name = 'Leo', welcome_message = 'Hi, I''m Leo! 👋 How can I help?', welcome_translations = ? WHERE id = ?").run(
+      JSON.stringify({ hi: "नमस्ते, मैं Leo हूँ!" }),
+      f.assistantId,
+    );
+    signedIn = f.owner;
+    // The settings form sends the unchanged welcome message along with the new name.
+    await assistantRoute.PATCH(patch({ character_name: "Asha", welcome_message: "Hi, I'm Leo! 👋 How can I help?" }), params({ id: f.assistantId }));
+    expect(row(f.assistantId).welcome_message).toBe("Hi, I'm Asha! 👋 How can I help?");
+    expect(JSON.parse(row(f.assistantId).welcome_translations)).toEqual({ hi: "नमस्ते, मैं Asha हूँ!" });
+  });
+
+  it("only replaces the whole name, and leaves a welcome message being edited alone", async () => {
+    const f = seed();
+    db().prepare("UPDATE assistants SET character_name = 'Leo', welcome_message = 'Leo here — ask about Leonardo crowns!' WHERE id = ?").run(f.assistantId);
+    signedIn = f.owner;
+    await assistantRoute.PATCH(patch({ character_name: "Asha" }), params({ id: f.assistantId }));
+    expect(row(f.assistantId).welcome_message).toBe("Asha here — ask about Leonardo crowns!");
+    await assistantRoute.PATCH(patch({ character_name: "Mira", welcome_message: "Welcome to CareNest!" }), params({ id: f.assistantId }));
+    expect(row(f.assistantId).welcome_message).toBe("Welcome to CareNest!");
+  });
+});
