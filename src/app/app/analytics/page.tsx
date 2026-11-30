@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, Minus } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { analyticsFor, BUSINESS_HOURS, PERIODS, type Kpis, type PeriodKey } from "@/lib/analytics";
 import { listAssistants } from "@/lib/assistants";
 import { Card, EmptyState, PageHeader, fmtDate } from "@/components/ui";
@@ -42,7 +42,7 @@ const kbRate = (k: Kpis) => pct(k.answeredFromKb, k.replies);
 const ahRate = (k: Kpis) => pct(k.afterHours, k.questions);
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ period?: string; a?: string }> }) {
-  const user = await requireUser();
+  const user = await requireOwner();
   const sp = await searchParams;
   const period: PeriodKey = sp.period && sp.period in PERIODS ? (sp.period as PeriodKey) : "30d";
   const all = listAssistants(user.id);

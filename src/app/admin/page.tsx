@@ -5,7 +5,7 @@ import { Badge, Card, PageHeader, fmtDate } from "@/components/ui";
 
 export const metadata = { title: "Admin" };
 
-type UserRow = { id: string; email: string; name: string; plan: string; role: string; created_at: number; assistants: number; msgs: number };
+type UserRow = { id: string; email: string; name: string; plan: string; role: string; account_type: string; created_at: number; assistants: number; msgs: number };
 type ConvRow = { id: string; title: string; source: string; updated_at: number; assistant: string; owner: string; message_count: number };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; source?: string }> }) {
@@ -22,7 +22,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   ] as const;
   const users = conn
     .prepare(
-      `SELECT u.id, u.email, u.name, u.plan, u.role, u.created_at,
+      `SELECT u.id, u.email, u.name, u.plan, u.role, u.account_type, u.created_at,
         (SELECT COUNT(*) FROM assistants a WHERE a.user_id = u.id) AS assistants,
         (SELECT COUNT(*) FROM usage_events e WHERE e.user_id = u.id AND e.month = ?) AS msgs
        FROM users u ORDER BY u.created_at DESC LIMIT 100`,
@@ -99,7 +99,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {users.map((u) => (
                 <tr key={u.id}>
                   <td className="px-4 py-2.5">
-                    <div className="font-medium">{u.name || "—"} {u.role === "admin" && <Badge tone="amber">admin</Badge>}</div>
+                    <div className="font-medium">{u.name || "—"} {u.role === "admin" && <Badge tone="amber">admin</Badge>} {u.account_type === "client" && <Badge tone="brand">client</Badge>}</div>
                     <div className="text-xs text-slate-500">{u.email}</div>
                   </td>
                   <td className="px-4"><Badge tone={planFor(u.plan).id === "free" ? "slate" : "brand"}>{planFor(u.plan).name}</Badge></td>

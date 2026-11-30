@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { route, json, authed } from "@/lib/api";
+import { route, json, authedOwner } from "@/lib/api";
 import { GSTIN_RE } from "@/lib/billing";
 import { db } from "@/lib/db";
 
@@ -14,7 +14,7 @@ const schema = z.object({
 
 // Business name + GSTIN, passed to Razorpay with new subscriptions for GST invoices.
 export const PATCH = route(async (req) => {
-  const user = await authed();
+  const user = await authedOwner();
   const body = schema.parse(await req.json());
   db().prepare("UPDATE users SET billing_name = ?, gstin = ? WHERE id = ?").run(body.billing_name || null, body.gstin || null, user.id);
   return json({ ok: true });

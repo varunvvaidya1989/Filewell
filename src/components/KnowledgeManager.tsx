@@ -5,7 +5,7 @@ import { FileText, Globe, Loader2, Trash2, Type, UploadCloud, Eye } from "lucide
 import { api } from "@/lib/client";
 import { Badge, Button, Card, EmptyState, Input, Textarea, cx, fmtDate } from "./ui";
 
-type Doc = { id: string; title: string; source_type: "file" | "url" | "text"; source: string; chars: number; chunk_count: number; created_at: number; embedder: string };
+type Doc = { id: string; title: string; source_type: "file" | "url" | "text"; source: string; chars: number; chunk_count: number; created_at: number; embedder: string; added_by_name?: string | null };
 
 export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assistantId: string; initialDocs: Doc[]; embedder: string }) {
   const router = useRouter();
@@ -196,6 +196,7 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
                   <div className="text-sm font-medium truncate">{d.title}</div>
                   <div className="text-xs text-slate-500 truncate">
                     {d.chunk_count} chunks · {(d.chars / 1000).toFixed(1)}k chars · {fmtDate(d.created_at)}
+                    {d.added_by_name && <> · added by {d.added_by_name}</>}
                     {d.source_type === "url" && <> · {d.source}</>}
                   </div>
                 </div>

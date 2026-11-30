@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { formatINR, planFor, priceFor, withGst } from "@/lib/plans";
 import { usageFor } from "@/lib/usage";
 import { razorpayConfigured } from "@/lib/billing";
@@ -11,7 +11,7 @@ export const metadata = { title: "Plan & billing" };
 const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function BillingPage() {
-  const user = await requireUser();
+  const user = await requireOwner();
   const plan = planFor(user.plan);
   const usage = usageFor(user);
   const cycle = user.billing_cycle || "monthly";

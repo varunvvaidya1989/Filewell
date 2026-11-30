@@ -8,6 +8,7 @@ export default async function KnowledgePage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const user = await requireUser();
   const { assistant: a } = requireAssistantPage(user, id, "knowledge");
-  const docs = db().prepare("SELECT * FROM documents WHERE assistant_id = ? ORDER BY created_at DESC").all(id) as never[];
+  const docs = db().prepare(`SELECT d.*, COALESCE(NULLIF(u.name, ''), u.email) AS added_by_name FROM documents d LEFT JOIN users u ON u.id = d.added_by
+       WHERE d.assistant_id = ? ORDER BY d.created_at DESC`).all(id) as never[];
   return <KnowledgeManager assistantId={id} initialDocs={docs} embedder={activeEmbedder()} />;
 }

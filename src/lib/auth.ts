@@ -93,6 +93,13 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
+/** Pages for the account owner only (billing, analytics, clients). Client logins go back to their assistants. */
+export async function requireOwner(): Promise<User> {
+  const user = await requireUser();
+  if (user.account_type === "client") redirect("/app");
+  return user;
+}
+
 export async function requireAdmin(): Promise<User> {
   const user = await requireUser();
   if (user.role !== "admin") redirect("/app");

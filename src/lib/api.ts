@@ -27,6 +27,13 @@ export async function authed(): Promise<User> {
   return u;
 }
 
+/** Signed-in agency (owner) account. Client logins get 403 on account-level actions like billing. */
+export async function authedOwner(): Promise<User> {
+  const u = await authed();
+  if (u.account_type === "client") throw new HttpError(403, "This action is only available to the account owner.");
+  return u;
+}
+
 type Ctx<P> = { params: Promise<P> };
 
 export function route<P = Record<string, never>>(fn: (req: Request, params: P) => Promise<Response>) {

@@ -21,6 +21,8 @@ export type Plan = {
   documents: number;
   whiteLabel: boolean;
   whatsapp: boolean;
+  /** Client logins: people outside the account who can edit knowledge or read the inbox. */
+  clientLogins: number;
   features: string[];
 };
 
@@ -36,6 +38,7 @@ export const PLANS: Record<PlanId, Plan> = {
     documents: 10,
     whiteLabel: false,
     whatsapp: false,
+    clientLogins: 0,
     features: ["1 AI character", "100 AI messages / month", "10 knowledge sources", "Embeddable website widget", "Conversation inbox"],
   },
   growth: {
@@ -49,7 +52,8 @@ export const PLANS: Record<PlanId, Plan> = {
     documents: 100,
     whiteLabel: false,
     whatsapp: true,
-    features: ["5 AI characters", "1,500 AI messages / month", "100 knowledge sources", "WhatsApp channel for every character", "Custom avatar, colours & personality"],
+    clientLogins: 5,
+    features: ["5 AI characters", "1,500 AI messages / month", "100 knowledge sources", "WhatsApp channel for every character", "5 client logins", "Custom avatar, colours & personality"],
   },
   agency: {
     id: "agency",
@@ -62,11 +66,13 @@ export const PLANS: Record<PlanId, Plan> = {
     documents: 500,
     whiteLabel: true,
     whatsapp: true,
+    clientLogins: 50,
     features: [
       "25 AI characters",
       "6,000 AI messages / month",
       "500 knowledge sources",
       "Full white-label (no Filewell branding)",
+      "50 client logins",
       "Everything in Growth",
     ],
   },

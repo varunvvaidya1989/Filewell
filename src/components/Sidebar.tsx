@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Bot, CreditCard, LogOut, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
+import { BarChart3, Bot, CreditCard, LogOut, Menu, ShieldCheck, Sparkles, Users, X } from "lucide-react";
 import { Logo, Meter, cx } from "./ui";
 
 export function Sidebar(props: {
   email: string;
   name: string;
   isAdmin: boolean;
+  /** Client logins see only their shared assistants and saved prompts. */
+  isClient: boolean;
   planName: string;
   paid: boolean;
   usage: { messages: number; messageLimit: number };
@@ -18,9 +20,14 @@ export function Sidebar(props: {
   const [open, setOpen] = useState(false);
   const nav = [
     { href: "/app", label: "Assistants", icon: Bot, active: path === "/app" || path.startsWith("/app/a/") },
-    { href: "/app/analytics", label: "Analytics", icon: BarChart3, active: path.startsWith("/app/analytics") },
+    ...(props.isClient
+      ? []
+      : [
+          { href: "/app/clients", label: "Clients", icon: Users, active: path.startsWith("/app/clients") },
+          { href: "/app/analytics", label: "Analytics", icon: BarChart3, active: path.startsWith("/app/analytics") },
+        ]),
     { href: "/app/prompts", label: "Saved prompts", icon: Sparkles, active: path.startsWith("/app/prompts") },
-    { href: "/app/billing", label: "Plan & billing", icon: CreditCard, active: path.startsWith("/app/billing") },
+    ...(props.isClient ? [] : [{ href: "/app/billing", label: "Plan & billing", icon: CreditCard, active: path.startsWith("/app/billing") }]),
     ...(props.isAdmin ? [{ href: "/admin", label: "Admin", icon: ShieldCheck, active: path.startsWith("/admin") }] : []),
   ];
 
@@ -53,6 +60,7 @@ export function Sidebar(props: {
         ))}
       </nav>
       <div className="p-4 border-t border-slate-200 space-y-4">
+        {!props.isClient && (
         <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-800">{props.planName} plan</span>
@@ -62,6 +70,7 @@ export function Sidebar(props: {
           </div>
           <Meter label="Messages this month" value={props.usage.messages} max={props.usage.messageLimit} />
         </div>
+        )}
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-500 to-purple-500 text-white flex items-center justify-center text-sm font-semibold shrink-0">
             {(props.name || props.email)[0]?.toUpperCase()}

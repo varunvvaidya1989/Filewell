@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { route, json, authed, HttpError } from "@/lib/api";
+import { route, json, authedOwner, HttpError } from "@/lib/api";
 import { createSubscription, razorpayConfigured, RazorpayError } from "@/lib/billing";
 import { PLANS, priceFor, withGst } from "@/lib/plans";
 import { db } from "@/lib/db";
@@ -8,7 +8,7 @@ const schema = z.object({ plan: z.enum(["growth", "agency"]), cycle: z.enum(["mo
 
 // Creates a Razorpay subscription; the browser then opens Razorpay Checkout with its id.
 export const POST = route(async (req) => {
-  const user = await authed();
+  const user = await authedOwner();
   if (!razorpayConfigured()) throw new HttpError(503, "Payments aren't configured yet. Set the RAZORPAY_* variables (see README).");
   const { plan, cycle } = schema.parse(await req.json());
   if (user.plan === plan && user.billing_cycle === cycle && user.subscription_status !== "cancelling")

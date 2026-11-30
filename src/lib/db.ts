@@ -112,6 +112,20 @@ CREATE TABLE IF NOT EXISTS assistant_access (
   PRIMARY KEY (assistant_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS access_user ON assistant_access(user_id);
+CREATE TABLE IF NOT EXISTS invites (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  assistant_ids TEXT NOT NULL,
+  permissions TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  accepted_at INTEGER,
+  accepted_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  revoked_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS invites_owner ON invites(owner_id, created_at);
 CREATE TABLE IF NOT EXISTS prompts (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -149,6 +163,11 @@ function migrate(conn: Database.Database) {
   addU("gstin", "TEXT");
   addU("billing_name", "TEXT");
   addU("pending_subscription_id", "TEXT");
+  // Client logins: accounts created from an agency's invite link are 'client' accounts.
+  addU("account_type", "TEXT NOT NULL DEFAULT 'owner'");
+
+  const dcols = new Set((conn.prepare("PRAGMA table_info(documents)").all() as { name: string }[]).map((c) => c.name));
+  if (!dcols.has("added_by")) conn.exec("ALTER TABLE documents ADD COLUMN added_by TEXT");
   conn.exec("UPDATE users SET plan = 'agency' WHERE plan = 'pro'");
 
   const cols = new Set((conn.prepare("PRAGMA table_info(assistants)").all() as { name: string }[]).map((c) => c.name));
@@ -177,6 +196,8 @@ export type User = {
   name: string;
   password_hash: string;
   role: "user" | "admin";
+  /** "owner" for agencies who sign up; "client" for accounts created from an invite link. */
+  account_type: "owner" | "client";
   plan: "free" | "growth" | "agency";
   billing_cycle: "monthly" | "yearly" | null;
   subscription_id: string | null;
@@ -221,6 +242,8 @@ export type DocumentRow = {
   chars: number;
   chunk_count: number;
   embedder: string;
+  /** User who added the source (null for sources added before client logins). */
+  added_by: string | null;
   created_at: number;
 };
 

@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { currentUser } from "@/lib/auth";
+import { safeNextPath } from "@/lib/config";
 
 export const metadata = { title: "Log in" };
 
-export default async function Page() {
-  if (await currentUser()) redirect("/app");
-  return <AuthForm mode="login" />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
+  const sp = await searchParams;
+  const next = safeNextPath(sp.next);
+  if (await currentUser()) redirect(next);
+  return <AuthForm mode="login" next={next} email={sp.email} />;
 }

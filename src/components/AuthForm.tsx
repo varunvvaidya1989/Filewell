@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { Button, Input, Label, Logo } from "./ui";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({ mode, next = "/app", email }: { mode: "login" | "signup"; next?: string; email?: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -17,7 +17,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
       await api(`/api/auth/${mode}`, { method: "POST", json: data });
-      router.push("/app");
+      router.push(next);
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -45,7 +45,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             )}
             <label className="block">
               <Label>Email</Label>
-              <Input name="email" type="email" required autoComplete="email" placeholder="you@agency.com" />
+              <Input name="email" type="email" required autoComplete="email" placeholder="you@agency.com" defaultValue={email} />
             </label>
             <label className="block">
               <Label>Password</Label>

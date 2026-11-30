@@ -98,6 +98,8 @@ export async function addDocument(opts: {
   sourceType: "file" | "url" | "text";
   source: string;
   text: string;
+  /** The user adding it (owner or client), shown on the Knowledge tab. */
+  addedBy?: string | null;
 }) {
   const id = newId("doc");
   const chunks = chunkText(opts.text);
@@ -105,11 +107,11 @@ export async function addDocument(opts: {
   const { embedder, vectors } = await embed(chunks.map((c) => `${opts.title}\n${c}`));
   const conn = db();
   const insertDoc = conn.prepare(
-    "INSERT INTO documents (id, assistant_id, title, source_type, source, status, chars, chunk_count, embedder, created_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?)",
+    "INSERT INTO documents (id, assistant_id, title, source_type, source, status, chars, chunk_count, embedder, added_by, created_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)",
   );
   const insertChunk = conn.prepare("INSERT INTO chunks (document_id, assistant_id, idx, content, embedding) VALUES (?, ?, ?, ?, ?)");
   conn.transaction(() => {
-    insertDoc.run(id, opts.assistantId, opts.title.slice(0, 200), opts.sourceType, opts.source.slice(0, 1000), opts.text.length, chunks.length, embedder, now());
+    insertDoc.run(id, opts.assistantId, opts.title.slice(0, 200), opts.sourceType, opts.source.slice(0, 1000), opts.text.length, chunks.length, embedder, opts.addedBy ?? null, now());
     chunks.forEach((c, i) => insertChunk.run(id, opts.assistantId, i, c, toBlob(vectors[i])));
   })();
   return id;
