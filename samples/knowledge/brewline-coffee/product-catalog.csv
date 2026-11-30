@@ -1,0 +1,12 @@
+product,type,origin,roast,tasting_notes,price_250g_inr,price_500g_inr,price_1kg_inr,in_stock
+Kaapi Classic,Blend (80% coffee / 20% chicory),Chikmagalur,Dark,"Bold, caramel, jaggery; made for South Indian filter coffee with milk",399,749,1399,yes
+Araku Sunrise,Single origin (certified organic),"Araku Valley, Andhra Pradesh",Light,"Orange blossom, honey, stone fruit",549,1049,1999,yes
+Baba Budan Estate,Single origin,"Baba Budan Giri, Chikmagalur",Medium,"Dark chocolate, roasted almond, brown sugar",499,949,1799,yes
+Monsoon Malabar,Single origin,"Malabar coast, Karnataka",Medium-dark,"Earthy, spice, low acidity, heavy body",479,899,1699,yes
+Coorg Ripple,Single origin,"Kodagu, Karnataka",Medium,"Milk chocolate, red apple, cane sugar",469,889,1649,yes
+Nilgiri Mist,Single origin,"Nilgiris, Tamil Nadu",Light-medium,"Black tea, lemon, floral",529,999,1899,no (back in stock 15 December 2026)
+Espresso Forte,Blend,"Chikmagalur and Coorg",Medium-dark,"Cocoa, hazelnut, thick crema; designed for espresso and milk drinks",449,849,1599,yes
+Silent Night Decaf,Single origin (Swiss Water Process decaf),"Kodagu, Karnataka",Medium,"Toffee, cocoa, mild",499,,,yes
+Cold Brew Packs (box of 6),Ready-to-steep cold brew bags,Chikmagalur,Medium,"Smooth, chocolatey; steep 1 bag in 500 ml water for 12–16 hours",349,,,yes
+Timemore C3 Hand Grinder,Equipment,,,"Steel burrs; suits pour-over, AeroPress and French press",,,,yes (price ₹6,499)
+Hario V60 Starter Kit,Equipment,,,"V60 dripper, server, 40 filters and scoop",,,,yes (price ₹2,899)

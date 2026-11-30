@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "tsc --noEmit",
     "make-admin": "node scripts/make-admin.mjs",
+    "set-plan": "node scripts/set-plan.mjs",
     "razorpay:plans": "node scripts/razorpay-setup-plans.mjs"
   },
   "engines": {
