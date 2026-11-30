@@ -1,21 +1,23 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { streamText, type ModelMessage } from "ai";
 
-let client: Anthropic | null = null;
+// Vercel AI Gateway: the AI SDK reads AI_GATEWAY_API_KEY from the environment and routes
+// "provider/model" strings through the gateway (https://vercel.com/ai-gateway).
+export const llmConfigured = () => Boolean(process.env.AI_GATEWAY_API_KEY);
+export const MODEL = () => process.env.AI_GATEWAY_MODEL || "anthropic/claude-opus-5.5";
 
-export const llmConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
-export const MODEL = () => process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+/** Optional comma-separated fallback models the gateway tries if the primary model fails. */
+const fallbackModels = () =>
+  (process.env.AI_GATEWAY_FALLBACK_MODELS || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
 
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 const effort = (): Effort => {
-  const e = (process.env.CLAUDE_EFFORT || "medium").toLowerCase();
+  const e = (process.env.AI_EFFORT || process.env.CLAUDE_EFFORT || "medium").toLowerCase();
   return (["low", "medium", "high", "xhigh", "max"].includes(e) ? e : "medium") as Effort;
 };
-
-export function anthropic(): Anthropic {
-  if (!client) client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  return client;
-}
 
 export const RAG_INSTRUCTIONS = `You are an AI assistant embedded in a business's website or dashboard.
 When a <knowledge_base> block is provided with the user's message, treat it as your primary source of truth:
@@ -27,23 +29,19 @@ Keep answers concise and well formatted with Markdown.`;
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
 export function streamChat(opts: { character: string; system: string; messages: ChatTurn[]; signal?: AbortSignal }) {
-  return anthropic().beta.messages.stream(
-    {
-      model: MODEL(),
-      max_tokens: 16000,
-      // Server-side refusal fallback: if the primary model declines, the API retries on a fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: effort() },
-      // Cache the stable system prompt + history prefix between turns.
-      cache_control: { type: "ephemeral" },
-      system: [
-        { type: "text", text: RAG_INSTRUCTIONS },
-        { type: "text", text: opts.character },
-        { type: "text", text: opts.system },
-      ],
-      messages: opts.messages,
+  const fallbacks = fallbackModels();
+  return streamText({
+    model: MODEL(),
+    maxOutputTokens: 16000,
+    reasoning: effort(),
+    instructions: {
+      role: "system",
+      content: [RAG_INSTRUCTIONS, opts.character, opts.system].filter(Boolean).join("\n\n"),
+      // Cache the stable system prompt between turns (honoured by Anthropic models, ignored elsewhere).
+      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
     },
-    { signal: opts.signal },
-  );
+    messages: opts.messages as ModelMessage[],
+    providerOptions: fallbacks.length ? { gateway: { models: fallbacks } } : undefined,
+    abortSignal: opts.signal,
+  });
 }

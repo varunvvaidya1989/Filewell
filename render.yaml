@@ -16,14 +16,14 @@ services:
         generateValue: true
       - key: APP_URL
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: AI_GATEWAY_API_KEY
         sync: false
-      - key: ANTHROPIC_MODEL
-        value: claude-opus-5-5
-      - key: CLAUDE_EFFORT
+      - key: AI_GATEWAY_MODEL
+        value: anthropic/claude-opus-5.5
+      - key: AI_EFFORT
         value: medium
-      - key: VOYAGE_API_KEY
-        sync: false
+      - key: AI_GATEWAY_EMBEDDING_MODEL
+        value: openai/text-embedding-3-small
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

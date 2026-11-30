@@ -158,7 +158,7 @@ export default async function Landing() {
           <h2 className="text-3xl font-semibold tracking-tight text-center">Questions, answered</h2>
           <div className="mt-10 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
             {[
-              ["Which AI model powers Filewell?", "Filewell uses Anthropic's Claude for chat. Answers are grounded in each assistant's own knowledge base and cite their sources."],
+              ["Which AI model powers Filewell?", "Filewell uses Vercel AI Gateway for chat, so it can run on Claude, GPT, Gemini and other leading models. Answers are grounded in each assistant's own knowledge base and cite their sources."],
               ["Can I resell this to my clients?", "Yes — that's the point. On the Agency plan you can remove all Filewell branding and give each client their own branded assistant."],
               ["How do payments and GST work?", "Plans are billed in rupees through Razorpay with UPI Autopay, cards or netbanking. Prices exclude 18% GST, which is added at checkout, and Razorpay emails a receipt for every payment. You can add your business name and GSTIN on the billing page."],
               ["What can I upload?", "PDFs, text, Markdown, CSV, JSON and HTML files up to 10 MB, plus any public web page URL or pasted text."],

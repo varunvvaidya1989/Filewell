@@ -3,7 +3,7 @@
 # One-time setup (see README → Deploy):
 #   Repository → Settings → Secrets and variables → Actions
 #     Variables: FLY_APP_NAME (required, globally unique), FLY_REGION (optional, default bom), FLY_ORG (optional, default personal)
-#     Secrets:   FLY_API_TOKEN (required), ANTHROPIC_API_KEY, and optionally VOYAGE_API_KEY, RAZORPAY_*, ADMIN_EMAILS, APP_URL
+#     Secrets:   FLY_API_TOKEN (required), AI_GATEWAY_API_KEY, and optionally RAZORPAY_*, ADMIN_EMAILS, APP_URL
 #   Then: Actions → "Deploy to Fly.io" → Run workflow → tick "First-time setup".
 # After that, every push to the default branch deploys automatically.
 name: Deploy to Fly.io
@@ -58,10 +58,11 @@ jobs:
       - name: Push secrets (first-time setup)
         if: ${{ inputs.setup }}
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
-          CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT }}
-          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          AI_GATEWAY_MODEL: ${{ vars.AI_GATEWAY_MODEL }}
+          AI_GATEWAY_FALLBACK_MODELS: ${{ vars.AI_GATEWAY_FALLBACK_MODELS }}
+          AI_EFFORT: ${{ vars.AI_EFFORT }}
+          AI_GATEWAY_EMBEDDING_MODEL: ${{ vars.AI_GATEWAY_EMBEDDING_MODEL }}
           APP_URL: ${{ secrets.APP_URL }}
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
           RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
@@ -79,7 +80,7 @@ jobs:
             echo "AUTH_SECRET=$(openssl rand -base64 32)" >> "$f"
           fi
           echo "APP_URL=${APP_URL:-https://$FLY_APP.fly.dev}" >> "$f"
-          for name in ANTHROPIC_API_KEY ANTHROPIC_MODEL CLAUDE_EFFORT VOYAGE_API_KEY ADMIN_EMAILS \
+          for name in AI_GATEWAY_API_KEY AI_GATEWAY_MODEL AI_GATEWAY_FALLBACK_MODELS AI_EFFORT AI_GATEWAY_EMBEDDING_MODEL ADMIN_EMAILS \
                       RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET \
                       RAZORPAY_PLAN_GROWTH_MONTHLY RAZORPAY_PLAN_GROWTH_YEARLY RAZORPAY_PLAN_AGENCY_MONTHLY RAZORPAY_PLAN_AGENCY_YEARLY; do
             value="${!name}"

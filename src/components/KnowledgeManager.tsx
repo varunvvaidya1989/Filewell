@@ -83,7 +83,7 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
             <h2 className="font-semibold">Add knowledge</h2>
             <p className="text-sm text-slate-500 mt-0.5">Sources are split into chunks, embedded, and retrieved to ground every answer.</p>
           </div>
-          <Badge tone={embedder === "local" ? "slate" : "brand"}>Embeddings: {embedder === "local" ? "built-in lexical" : embedder}</Badge>
+          <Badge tone={embedder === "local" ? "slate" : "brand"}>Embeddings: {embedder === "local" ? "built-in lexical" : embedder.replace(/^gateway:/, "")}</Badge>
         </div>
         <div className="mt-4 inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
           {tabs.map((t) => (

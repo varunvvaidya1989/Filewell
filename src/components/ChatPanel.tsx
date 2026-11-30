@@ -129,7 +129,7 @@ export function ChatPanel(props: {
         <div className={cx("mx-auto", !props.compact && "max-w-3xl")}>
           {demo && !props.compact && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 mb-2">
-              Demo mode: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> for real Claude answers.
+              Demo mode: set <code>AI_GATEWAY_API_KEY</code> in <code>.env</code> for real AI answers.
             </p>
           )}
           <form

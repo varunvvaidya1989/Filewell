@@ -1,5 +1,4 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { db, now, type Assistant, type Conversation, type Message, type User } from "./db";
 import { newId } from "./ids";
 import { retrieve, formatContext, type Source } from "./rag";
@@ -42,12 +41,12 @@ export function getOrCreateConversation(opts: {
 function demoAnswer(question: string, sources: Source[], name: string): string {
   const hi = `Hi, I'm ${name}! `;
   if (!sources.length)
-    return `${hi}**Demo mode** — no \`ANTHROPIC_API_KEY\` is configured, so this is a placeholder reply.\n\nYou asked: _"${question}"_\n\nI couldn't find anything relevant in this assistant's knowledge base. Add documents or URLs on the **Knowledge** tab, then set \`ANTHROPIC_API_KEY\` in \`.env\` to get real answers from Claude.`;
+    return `${hi}**Demo mode** — no \`AI_GATEWAY_API_KEY\` is configured, so this is a placeholder reply.\n\nYou asked: _"${question}"_\n\nI couldn't find anything relevant in this assistant's knowledge base. Add documents or URLs on the **Knowledge** tab, then set \`AI_GATEWAY_API_KEY\` in \`.env\` to get real AI answers.`;
   const bullets = sources
     .slice(0, 3)
     .map((s, i) => `- [${i + 1}] **${s.title}** — ${s.content.replace(/\s+/g, " ").slice(0, 220)}…`)
     .join("\n");
-  return `${hi}**Demo mode** — no \`ANTHROPIC_API_KEY\` is configured, so here are the most relevant passages retrieved from the knowledge base for _"${question}"_:\n\n${bullets}\n\nSet \`ANTHROPIC_API_KEY\` in \`.env\` and Claude will turn these into a real, cited answer.`;
+  return `${hi}**Demo mode** — no \`AI_GATEWAY_API_KEY\` is configured, so here are the most relevant passages retrieved from the knowledge base for _"${question}"_:\n\n${bullets}\n\nSet \`AI_GATEWAY_API_KEY\` in \`.env\` and the AI will turn these into a real, cited answer.`;
 }
 
 /** Runs one chat turn and returns an NDJSON stream of StreamEvents. */
@@ -110,20 +109,24 @@ export function runChatTurn(opts: {
             : userText;
           const messages: ChatTurn[] = [...history, { role: "user", content: lastUser }];
           const character = characterPrompt({ ...assistant, brand: assistant.brand_name || assistant.name });
-          const stream = streamChat({ character, system: assistant.system_prompt, messages, signal: abort.signal });
-          stream.on("text", (delta) => {
-            full += delta;
-            send({ type: "text", text: delta });
-          });
-          const final = await stream.finalMessage();
-          inputTokens =
-            (final.usage.input_tokens || 0) + (final.usage.cache_read_input_tokens || 0) + (final.usage.cache_creation_input_tokens || 0);
-          outputTokens = final.usage.output_tokens || 0;
-          if (final.stop_reason === "refusal") {
+          const result = streamChat({ character, system: assistant.system_prompt, messages, signal: abort.signal });
+          // streamText reports failures as stream parts instead of throwing, so surface them here.
+          for await (const part of result.fullStream) {
+            if (part.type === "text-delta") {
+              full += part.text;
+              send({ type: "text", text: part.text });
+            } else if (part.type === "error") {
+              throw part.error;
+            }
+          }
+          const [usage, finishReason] = await Promise.all([result.totalUsage, result.finishReason]);
+          inputTokens = usage.inputTokens || 0;
+          outputTokens = usage.outputTokens || 0;
+          if (finishReason === "content-filter") {
             const note = full ? "\n\n_(Response stopped.)_" : "Sorry — I can't help with that request.";
             full += note;
             send({ type: "text", text: note });
-          } else if (final.stop_reason === "max_tokens") {
+          } else if (finishReason === "length") {
             const note = "\n\n_(Response truncated.)_";
             full += note;
             send({ type: "text", text: note });
@@ -149,10 +152,13 @@ export function runChatTurn(opts: {
         send({ type: "done", messageId });
       } catch (err) {
         let msg = err instanceof Error ? err.message : "Something went wrong";
-        if (err instanceof Anthropic.AuthenticationError) msg = "The AI provider rejected the API key. Check ANTHROPIC_API_KEY.";
-        else if (err instanceof Anthropic.RateLimitError) msg = "The AI provider is rate limiting requests. Please retry in a moment.";
-        else if (err instanceof Anthropic.APIError) msg = `AI provider error (${err.status ?? "network"}). Please try again.`;
-        if (!(err instanceof Error && err.name === "LimitError") && !(err instanceof Anthropic.APIUserAbortError)) console.error("[chat]", err);
+        // Gateway and provider errors (GatewayError, APICallError) both expose statusCode.
+        const status = (err as { statusCode?: number } | null)?.statusCode;
+        const aborted = abort.signal.aborted || (err instanceof Error && err.name === "AbortError");
+        if (status === 401 || status === 403) msg = "The AI provider rejected the API key. Check AI_GATEWAY_API_KEY.";
+        else if (status === 429) msg = "The AI provider is rate limiting requests. Please retry in a moment.";
+        else if (status) msg = `AI provider error (${status}). Please try again.`;
+        if (!(err instanceof Error && err.name === "LimitError") && !aborted) console.error("[chat]", err);
         try {
           send({ type: "error", error: msg });
         } catch {}

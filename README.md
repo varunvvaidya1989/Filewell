@@ -2,7 +2,7 @@
 
 **White-label AI assistants for agencies.** Give every client a branded AI assistant trained on their own documents, embed it on their website with one script tag, watch every conversation, and charge for it.
 
-Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude for chat, and Razorpay for subscription billing in Indian Rupees.
+Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, any LLM via Vercel AI Gateway for chat, and Razorpay for subscription billing in Indian Rupees.
 
 ---
 
@@ -10,8 +10,8 @@ Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, Claude 
 
 | Area | What you get |
 | --- | --- |
-| **Chat** | Streaming responses from Claude, Markdown rendering, a stop button, and multi-conversation history (rename and delete) per assistant |
-| **Characters** | Every assistant gets its own character: a name unique within the account (with a suggest button), a role, one of five personality styles, and a generated illustrated avatar (shuffle for a new look, or use your own image). The character greets visitors from the website launcher, appears in the widget and chat, and Claude answers in character |
+| **Chat** | Streaming AI responses, Markdown rendering, a stop button, and multi-conversation history (rename and delete) per assistant |
+| **Characters** | Every assistant gets its own character: a name unique within the account (with a suggest button), a role, one of five personality styles, and a generated illustrated avatar (shuffle for a new look, or use your own image). The character greets visitors from the website launcher, appears in the widget and chat, and the AI answers in character |
 | **Persona** | An editable system prompt per assistant, a welcome message, and the option to load a system prompt from your saved prompts |
 | **Knowledge base (RAG)** | Upload PDF, TXT, MD, CSV, JSON or HTML files (up to 10 MB), import public URLs, or paste text. Sources are chunked, embedded and retrieved for every question, and answers cite them as `[1]`, `[2]` |
 | **Saved prompts** | A reusable prompt library you can insert into any chat from the input bar |
@@ -48,9 +48,9 @@ Limits are read from `src/lib/plans.ts`. The amount actually charged is the amou
 
 - **Next.js 16** (App Router, route handlers), **React 19**, **Tailwind CSS 4**
 - **SQLite** via `better-sqlite3`. One file, no database server, created and migrated automatically on first run
-- **Claude** via the official `@anthropic-ai/sdk`. Default model is `claude-opus-5-5`, streamed, with prompt caching and server-side refusal fallback turned on
+- **Vercel AI Gateway** via the AI SDK (`ai`). Default model is `anthropic/claude-opus-5.5` (switch to any gateway model with `AI_GATEWAY_MODEL`), streamed, with prompt caching and optional gateway model fallbacks
 - **Embeddings** are pluggable:
-  - With `VOYAGE_API_KEY` set, Filewell uses [Voyage AI](https://www.voyageai.com/) dense embeddings (recommended for production).
+  - With `AI_GATEWAY_API_KEY` set, Filewell uses dense embeddings through Vercel AI Gateway (default `openai/text-embedding-3-small`, change with `AI_GATEWAY_EMBEDDING_MODEL`).
   - Without it, Filewell uses a built-in local lexical embedding. It needs no key and works offline, and is good enough for small knowledge bases.
 - **Razorpay** for INR subscriptions (called over its REST API, no SDK), `jose` for JWTs, `bcryptjs` for password hashing, `unpdf` for PDF text extraction
 
@@ -86,7 +86,7 @@ npm run dev
 
 Open http://localhost:3000, sign up, create an assistant, add some knowledge, and start chatting.
 
-- **No `ANTHROPIC_API_KEY` yet?** The app runs in **demo mode**. The chat streams back the passages it retrieved from your knowledge base, so you can click through every feature before you add a key.
+- **No `AI_GATEWAY_API_KEY` yet?** The app runs in **demo mode**. The chat streams back the passages it retrieved from your knowledge base, so you can click through every feature before you add a key.
 - **Become admin:** put your email in `ADMIN_EMAILS` before you sign up (or log in again afterwards), or run `npm run make-admin -- you@example.com`.
 - The database lives at `./data/filewell.db`. Delete that file to start over.
 
@@ -100,11 +100,12 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 | --- | --- | --- |
 | `AUTH_SECRET` | **prod** | Long random string used to sign session cookies and encrypt stored WhatsApp credentials. Generate one with `openssl rand -base64 32`. Changing it logs everyone out and means WhatsApp tokens must be re-entered. Dev falls back to an insecure default |
 | `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://filewell.example.com`. Used in embed snippets |
-| `ANTHROPIC_API_KEY` | for real AI | From https://console.anthropic.com. Without it, the app runs in demo mode |
-| `ANTHROPIC_MODEL` | no | Defaults to `claude-opus-5-5` |
-| `CLAUDE_EFFORT` | no | `low` · `medium` (default) · `high` · `xhigh` · `max`. Lower is faster and cheaper |
-| `VOYAGE_API_KEY` | no | Turns on Voyage embeddings. Re-import your sources after switching (see below) |
-| `VOYAGE_MODEL` | no | Defaults to `voyage-3.5-lite` |
+| `AI_GATEWAY_API_KEY` | for real AI | From https://vercel.com/ai-gateway. Without it, the app runs in demo mode |
+| `AI_GATEWAY_MODEL` | no | Defaults to `anthropic/claude-opus-5.5` |
+| `AI_GATEWAY_FALLBACK_MODELS` | no | Comma-separated models the gateway falls back to |
+| `AI_EFFORT` | no | Reasoning effort: `low` / `medium` (default) / `high` / `xhigh` / `max` |
+| `AI_GATEWAY_EMBEDDING_MODEL` | no | Embedding model for knowledge retrieval. Defaults to `openai/text-embedding-3-small` |
+| `AI_GATEWAY_EMBEDDING_MIN_SCORE` | no | Minimum similarity for a passage to be used. Defaults to `0.2` |
 | `RAZORPAY_KEY_ID` | for billing | `rzp_test_...` while testing, `rzp_live_...` in production. Sent to the browser for Checkout |
 | `RAZORPAY_KEY_SECRET` | for billing | The matching key secret. Server only |
 | `RAZORPAY_WEBHOOK_SECRET` | for billing | The secret you type when creating the webhook in the Razorpay Dashboard |
@@ -113,7 +114,7 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 | `ADMIN_EMAILS` | no | Comma-separated emails that get the admin role |
 | `DATABASE_PATH` | no | SQLite file path. Defaults to `./data/filewell.db`. Point it at a persistent volume in production |
 
-> **Switching embedders:** every chunk records which embedder produced it, and retrieval only compares vectors from the active embedder. If you add `VOYAGE_API_KEY` after you have already imported sources, delete those sources and import them again.
+> **Switching embedders:** every chunk records which embedder produced it, and retrieval only compares vectors from the active embedder. When the embedder changes (for example you add `AI_GATEWAY_API_KEY` or change `AI_GATEWAY_EMBEDDING_MODEL`), each assistant's existing sources are re-embedded automatically on its next chat. No re-import needed.
 
 ---
 
@@ -154,7 +155,7 @@ The assistant's **WhatsApp** tab walks through setup:
 
 **How it behaves**
 
-- Text messages (and button or list replies) go through the same pipeline as the widget: knowledge-base retrieval, the character's personality, and Claude. Replies are converted to WhatsApp formatting (`*bold*`, bullets, citation markers removed) and split at 4,000 characters.
+- Text messages (and button or list replies) go through the same pipeline as the widget: knowledge-base retrieval, the character's personality, and the AI model. Replies are converted to WhatsApp formatting (`*bold*`, bullets, citation markers removed) and split at 4,000 characters.
 - Messages from the same number within 24 hours continue one conversation. After that, a new conversation starts. Conversations appear in the inbox under **WhatsApp**, labelled with the sender's WhatsApp profile name and a masked number.
 - Images, voice notes and other media get a polite "text only for now" reply.
 - Every webhook is checked against Meta's `X-Hub-Signature-256` signature. Duplicate deliveries are ignored, and each sender is limited to 15 messages a minute.
@@ -207,9 +208,9 @@ The repository includes `.github/workflows/fly-deploy.yml`. It builds on Fly's r
 | Variable | `FLY_REGION` | Optional. Defaults to `bom` (Mumbai) |
 | Variable | `FLY_ORG` | Optional. Defaults to `personal` |
 | Secret | `FLY_API_TOKEN` | The token from step 1 |
-| Secret | `ANTHROPIC_API_KEY` | Your Claude API key |
+| Secret | `AI_GATEWAY_API_KEY` | Your Vercel AI Gateway API key |
 | Secret | `ADMIN_EMAILS` | Your email, to get the admin console |
-| Secret | `RAZORPAY_*`, `VOYAGE_API_KEY`, `APP_URL` | Optional. Same meaning as in [Environment variables](#environment-variables). `APP_URL` defaults to `https://<name>.fly.dev` |
+| Secret | `RAZORPAY_*`, `APP_URL` | Optional. Same meaning as in [Environment variables](#environment-variables). `APP_URL` defaults to `https://<name>.fly.dev` |
 
 **3. First deploy.** Go to *Actions → Deploy to Fly.io → Run workflow* and tick **First-time setup**. The workflow:
 
@@ -230,7 +231,7 @@ The repository includes `.github/workflows/fly-deploy.yml`. It builds on Fly's r
 fly apps create <your-app>
 fly volumes create filewell_data --app <your-app> --region bom --size 1
 fly secrets set --app <your-app> AUTH_SECRET=$(openssl rand -base64 32) \
-  APP_URL=https://<your-app>.fly.dev ANTHROPIC_API_KEY=sk-ant-... ADMIN_EMAILS=you@example.com
+  APP_URL=https://<your-app>.fly.dev AI_GATEWAY_API_KEY=... ADMIN_EMAILS=you@example.com
 fly deploy --app <your-app> --ha=false
 ```
 
@@ -268,7 +269,7 @@ On Railway, deploy from the repository (it detects the Dockerfile), add a **Volu
 
 1. The server checks the owner's monthly message limit (`src/lib/usage.ts`).
 2. It retrieves the top 5 chunks for the question from that assistant's knowledge base (`src/lib/rag.ts`).
-3. It sends Claude the platform RAG instructions, the assistant's system prompt, the last 20 messages, and the new question wrapped with a `<knowledge_base>` block (`src/lib/llm.ts`, `src/lib/chat.ts`).
+3. It sends the model the platform RAG instructions, the assistant's system prompt, the last 20 messages, and the new question wrapped with a `<knowledge_base>` block (`src/lib/llm.ts`, `src/lib/chat.ts`).
 4. Tokens stream to the browser as NDJSON events (`meta` → `text`… → `done`).
 5. The answer, its sources and the token usage are saved. The conversation then shows up in the assistant's inbox and in the admin view.
 

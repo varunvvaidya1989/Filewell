@@ -1,18 +1,30 @@
 import "server-only";
+import { embedMany } from "ai";
 
 /**
  * Pluggable embeddings.
- * - With VOYAGE_API_KEY: Voyage AI dense embeddings (recommended for production).
+ * - With AI_GATEWAY_API_KEY: dense embeddings through Vercel AI Gateway
+ *   (AI_GATEWAY_EMBEDDING_MODEL, default openai/text-embedding-3-small).
  * - Without: a local "hashed lexical" embedding (unigrams + bigrams, sublinear TF,
  *   hashed into 1024 dims). Zero setup, works offline, decent for small KBs.
- * Each chunk records which embedder produced it so mixed indexes are never compared.
+ * Each document records which embedder produced its chunks so mixed indexes are never
+ * compared; retrieval re-embeds stale chunks when the embedder changes (see rag.ts).
  */
 
 export type EmbedderId = string;
 const LOCAL_DIM = 1024;
 
+const gatewayModel = () => process.env.AI_GATEWAY_EMBEDDING_MODEL || "openai/text-embedding-3-small";
+
 export function activeEmbedder(): EmbedderId {
-  return process.env.VOYAGE_API_KEY ? `voyage:${process.env.VOYAGE_MODEL || "voyage-3.5-lite"}` : "local";
+  return process.env.AI_GATEWAY_API_KEY ? `gateway:${gatewayModel()}` : "local";
+}
+
+/** Minimum similarity for a chunk to count as relevant. Scales differ per embedder. */
+export function minScore(embedder: EmbedderId): number {
+  if (embedder === "local") return 0.05;
+  const v = Number(process.env.AI_GATEWAY_EMBEDDING_MIN_SCORE);
+  return Number.isFinite(v) && v > 0 ? v : 0.2;
 }
 
 const STOP = new Set(
@@ -67,30 +79,16 @@ function normalize(v: Float32Array): Float32Array {
   return v;
 }
 
-async function voyageEmbed(texts: string[], inputType: "document" | "query"): Promise<Float32Array[]> {
-  const out: Float32Array[] = [];
-  for (let i = 0; i < texts.length; i += 64) {
-    const batch = texts.slice(i, i + 64);
-    const res = await fetch("https://api.voyageai.com/v1/embeddings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.VOYAGE_API_KEY}` },
-      body: JSON.stringify({ input: batch, model: process.env.VOYAGE_MODEL || "voyage-3.5-lite", input_type: inputType }),
-    });
-    if (!res.ok) throw new Error(`Voyage embeddings failed: ${res.status} ${await res.text()}`);
-    const json = (await res.json()) as { data: { embedding: number[] }[] };
-    for (const d of json.data) out.push(normalize(Float32Array.from(d.embedding)));
-  }
-  return out;
+async function gatewayEmbed(texts: string[]): Promise<Float32Array[]> {
+  // embedMany splits large inputs into batches the model accepts.
+  const { embeddings } = await embedMany({ model: gatewayModel(), values: texts, maxParallelCalls: 4 });
+  return embeddings.map((e) => normalize(Float32Array.from(e)));
 }
 
-export async function embed(texts: string[], inputType: "document" | "query"): Promise<{ embedder: EmbedderId; vectors: Float32Array[] }> {
+export async function embed(texts: string[]): Promise<{ embedder: EmbedderId; vectors: Float32Array[] }> {
   const embedder = activeEmbedder();
   if (embedder === "local") return { embedder, vectors: texts.map(localEmbed) };
-  return { embedder, vectors: await voyageEmbed(texts, inputType) };
-}
-
-export function localQueryEmbed(text: string) {
-  return localEmbed(text);
+  return { embedder, vectors: await gatewayEmbed(texts) };
 }
 
 export function toBlob(v: Float32Array): Buffer {

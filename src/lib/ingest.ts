@@ -102,10 +102,7 @@ export async function addDocument(opts: {
   const id = newId("doc");
   const chunks = chunkText(opts.text);
   if (!chunks.length) throw new Error("No readable text found in this source.");
-  const { embedder, vectors } = await embed(
-    chunks.map((c) => `${opts.title}\n${c}`),
-    "document",
-  );
+  const { embedder, vectors } = await embed(chunks.map((c) => `${opts.title}\n${c}`));
   const conn = db();
   const insertDoc = conn.prepare(
     "INSERT INTO documents (id, assistant_id, title, source_type, source, status, chars, chunk_count, embedder, created_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?)",
