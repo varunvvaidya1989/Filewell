@@ -198,6 +198,8 @@ function migrate(conn: Database.Database) {
   add("welcome_translations", "TEXT NOT NULL DEFAULT '{}'");
   // Guardrails: keep conversations on the business and check replies (on by default).
   add("guardrails", "INTEGER NOT NULL DEFAULT 1");
+  // Business details (JSON, see src/lib/business.ts) for the app's About screen and the prompt.
+  add("business_profile", "TEXT NOT NULL DEFAULT '{}'");
 
   const mcols = new Set((conn.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name));
   // JSON GuardResult when a guardrail blocked the message or replaced the reply.
@@ -271,6 +273,8 @@ export type Assistant = {
   widget_language: string;
   /** JSON object: locale -> translated welcome message. */
   welcome_translations: string;
+  /** JSON object of business details; read it with parseBusiness(). */
+  business_profile: string;
   /** 1 = keep conversations on the business and check replies; 0 = off. */
   guardrails: number;
   created_at: number;

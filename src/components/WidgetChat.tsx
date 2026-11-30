@@ -1,9 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Download, RotateCcw, Share, X } from "lucide-react";
+import { ChevronRight, Clock, Download, Globe, History, Info, Mail, MapPin, MessageCircle, Phone, Plus, RotateCcw, Share, X } from "lucide-react";
 import { ChatPanel, type UIMessage } from "./ChatPanel";
 import { textOn } from "@/lib/color";
 import { fmt, type Locale, type WidgetStrings } from "@/lib/i18n/widget";
+import { directionsHref, mailHref, prettyUrl, telHref, webHref, type BusinessProfile } from "@/lib/business";
+import { cx } from "./ui";
+
+type ChatSummary = { id: string; title: string; updated_at: number };
+type View = "chat" | "history" | "about";
 
 /** Chrome/Edge's install prompt event (not in TypeScript's DOM types yet). */
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -72,6 +77,7 @@ export function WidgetChat(props: {
   whatsapp?: string | null;
   locale: Locale;
   strings: WidgetStrings;
+  business?: BusinessProfile | null;
 }) {
   const s = props.strings;
   const [ready, setReady] = useState(false);
@@ -82,6 +88,8 @@ export function WidgetChat(props: {
   const convKey = `fw_conv_${props.publicKey}`;
   const install = useInstall(props.publicKey);
   const [iosHint, setIosHint] = useState(false);
+  const [view, setView] = useState<View>("chat");
+  const [chats, setChats] = useState<ChatSummary[] | null>(null);
 
   async function onInstall() {
     if (install.prompt) {
@@ -120,7 +128,40 @@ export function WidgetChat(props: {
     setConversationId(null);
     setInitial([]);
     setKey((k) => k + 1);
+    setView("chat");
   }
+
+  async function showHistory() {
+    setView("history");
+    if (!visitorId) return;
+    try {
+      const r = await fetch(`/api/widget/${props.publicKey}/conversations?visitorId=${encodeURIComponent(visitorId)}`);
+      const d = (await r.json()) as { conversations?: ChatSummary[] };
+      setChats(d.conversations || []);
+    } catch {
+      setChats((c) => c || []);
+    }
+  }
+
+  async function openChat(id: string) {
+    if (id === conversationId) return setView("chat");
+    try {
+      const r = await fetch(`/api/widget/${props.publicKey}/conversation?visitorId=${encodeURIComponent(visitorId)}&conversationId=${encodeURIComponent(id)}`);
+      const d = (await r.json()) as { messages?: { id: string; role: "user" | "assistant"; content: string; sources: string | null }[] };
+      setInitial((d.messages || []).map((m) => ({ ...m, sources: m.sources ? JSON.parse(m.sources) : undefined })));
+      setConversationId(id);
+      store.set(convKey, id);
+      setKey((k) => k + 1);
+    } catch {}
+    setView("chat");
+  }
+
+  const tabs: { id: View; label: string; icon: typeof MessageCircle }[] = [
+    { id: "chat", label: s.tabChat, icon: MessageCircle },
+    { id: "history", label: s.tabChats, icon: History },
+    ...(props.business ? [{ id: "about" as const, label: s.tabAbout, icon: Info }] : []),
+  ];
+  const dateFmt = new Intl.DateTimeFormat(`${props.locale}-IN`, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
   return (
     <main lang={props.locale} className="flex flex-col h-dvh bg-white">
@@ -172,7 +213,62 @@ export function WidgetChat(props: {
           </button>
         </div>
       )}
-      <div className="flex-1 min-h-0">
+      <nav role="tablist" aria-label={props.brand} className="flex shrink-0 border-b border-slate-200 bg-white">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={view === t.id}
+            onClick={() => (t.id === "history" ? showHistory() : setView(t.id))}
+            className={cx(
+              "flex-1 flex items-center justify-center gap-1.5 min-h-11 text-sm font-medium border-b-2 transition-colors duration-200",
+              view === t.id ? "text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900",
+            )}
+            style={view === t.id ? { borderColor: props.color } : undefined}
+          >
+            <t.icon size={15} aria-hidden /> {t.label}
+          </button>
+        ))}
+      </nav>
+      {view === "history" && (
+        <section className="flex-1 min-h-0 overflow-y-auto" aria-label={s.yourChats}>
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <h2 className="text-sm font-semibold text-slate-900">{s.yourChats}</h2>
+            <button
+              onClick={reset}
+              className="inline-flex items-center gap-1 rounded-lg px-3 min-h-11 sm:min-h-9 text-sm font-medium"
+              style={{ background: props.color, color: textOn(props.color) }}
+            >
+              <Plus size={15} aria-hidden /> {s.newChat}
+            </button>
+          </div>
+          {chats === null ? null : chats.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-slate-600">{s.noChats}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 border-t border-slate-100">
+              {chats.map((c) => (
+                <li key={c.id}>
+                  <button
+                    onClick={() => openChat(c.id)}
+                    aria-current={c.id === conversationId ? "true" : undefined}
+                    className={cx("w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50", c.id === conversationId && "bg-slate-50")}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900 truncate">{c.title}</span>
+                      <span className="block text-xs text-slate-600">{dateFmt.format(c.updated_at)}</span>
+                    </span>
+                    <ChevronRight size={16} className="text-slate-500 shrink-0" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {view === "about" && props.business && (
+        <AboutView business={props.business} brand={props.brand} color={props.color} whatsapp={props.whatsapp} characterName={props.characterName} s={s} />
+      )}
+      <div className="flex-1 min-h-0" hidden={view !== "chat"}>
         {ready && visitorId && (
           <ChatPanel
             key={key}
@@ -198,5 +294,62 @@ export function WidgetChat(props: {
         </a>
       )}
     </main>
+  );
+}
+
+/** Company details: what the business does, how to reach it, where it is and when it's open. */
+function AboutView(props: { business: BusinessProfile; brand: string; color: string; whatsapp?: string | null; characterName: string; s: WidgetStrings }) {
+  const { business: b, s } = props;
+  const tel = telHref(b.phone);
+  const mail = mailHref(b.email);
+  const web = webHref(b.website);
+  const map = directionsHref(b);
+  const actions = [
+    tel && { href: tel, label: s.call, icon: Phone },
+    props.whatsapp && { href: `https://wa.me/${props.whatsapp}`, label: "WhatsApp", icon: MessageCircle },
+    map && { href: map, label: s.directions, icon: MapPin },
+    web && { href: web, label: s.website, icon: Globe },
+    mail && { href: mail, label: s.email, icon: Mail },
+  ].filter(Boolean) as { href: string; label: string; icon: typeof Phone }[];
+  const row = (Icon: typeof Phone, label: string, value: React.ReactNode) => (
+    <div className="flex gap-3 py-3">
+      <Icon size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden />
+      <div className="min-w-0">
+        <div className="text-xs font-medium text-slate-600">{label}</div>
+        <div className="text-sm text-slate-900 whitespace-pre-line break-words">{value}</div>
+      </div>
+    </div>
+  );
+  return (
+    <section className="flex-1 min-h-0 overflow-y-auto px-4 py-4" aria-label={fmt(s.aboutBrand, { brand: props.brand })}>
+      <h2 className="text-lg font-semibold text-slate-900">{fmt(s.aboutBrand, { brand: props.brand })}</h2>
+      {b.about && <p className="mt-2 text-sm leading-relaxed text-slate-700 whitespace-pre-line">{b.about}</p>}
+      {actions.length > 0 && (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {actions.map((a, i) => (
+            <a
+              key={a.label}
+              href={a.href}
+              target={a.href.startsWith("http") ? "_blank" : undefined}
+              rel="noreferrer"
+              className={cx(
+                "flex items-center justify-center gap-2 rounded-lg min-h-11 px-3 text-sm font-medium",
+                i === 0 ? "" : "border border-slate-300 text-slate-800 hover:bg-slate-50",
+              )}
+              style={i === 0 ? { background: props.color, color: textOn(props.color) } : undefined}
+            >
+              <a.icon size={16} aria-hidden /> {a.label}
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
+        {b.address && row(MapPin, s.address, b.address)}
+        {b.hours && row(Clock, s.hours, b.hours)}
+        {tel && row(Phone, s.call, <a href={tel} className="underline underline-offset-2">{b.phone}</a>)}
+        {mail && row(Mail, s.email, <a href={mail} className="underline underline-offset-2">{b.email}</a>)}
+        {web && row(Globe, s.website, <a href={web} target="_blank" rel="noreferrer" className="underline underline-offset-2">{prettyUrl(web)}</a>)}
+      </div>
+    </section>
   );
 }

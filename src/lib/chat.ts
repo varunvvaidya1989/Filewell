@@ -5,6 +5,7 @@ import { retrieveForTurn, formatContext, type Source } from "./rag";
 import { RAG_INSTRUCTIONS, llmConfigured, streamChat, type ChatTurn } from "./llm";
 import { assertCanSendMessage, recordMessageUsage } from "./usage";
 import { characterPrompt } from "./character";
+import { businessPrompt, parseBusiness } from "./business";
 import { t as tr, type Locale } from "./i18n/widget";
 import { startWaiting } from "./handoff";
 import {
@@ -196,7 +197,8 @@ export function runChatTurn(opts: {
           const context = formatContext(sources);
           const lastUser = context ? `<knowledge_base>\n${context}\n</knowledge_base>\n\n${userText}` : userText;
           const messages: ChatTurn[] = [...history, { role: "user", content: lastUser }];
-          const character = characterPrompt({ ...assistant, brand });
+          const details = businessPrompt(parseBusiness(assistant.business_profile), brand);
+          const character = details ? `${characterPrompt({ ...assistant, brand })}\n\n${details}` : characterPrompt({ ...assistant, brand });
           const gen = new AbortController();
           abort.signal.addEventListener("abort", () => gen.abort(), { once: true });
           const result = streamChat({ character, system: assistant.system_prompt, messages, signal: gen.signal });

@@ -7,7 +7,18 @@ import { Badge, Button, Card, EmptyState, Input, Textarea, cx, fmtDate } from ".
 
 type Doc = { id: string; title: string; source_type: "file" | "url" | "text"; source: string; chars: number; chunk_count: number; created_at: number; embedder: string; added_by_name?: string | null };
 
-export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assistantId: string; initialDocs: Doc[]; embedder: string }) {
+export function KnowledgeManager({
+  assistantId,
+  initialDocs,
+  embedder,
+  details,
+}: {
+  assistantId: string;
+  initialDocs: Doc[];
+  embedder: string;
+  /** Rendered after the "Add knowledge" card (the business details form). */
+  details?: React.ReactNode;
+}) {
   const router = useRouter();
   const [docs, setDocs] = useState(initialDocs);
   const [tab, setTab] = useState<"file" | "url" | "text">("file");
@@ -176,6 +187,8 @@ export function KnowledgeManager({ assistantId, initialDocs, embedder }: { assis
         )}
         {error && <p className="mt-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{error}</p>}
       </Card>
+
+      {details}
 
       <div>
         <h2 className="font-semibold mb-3">

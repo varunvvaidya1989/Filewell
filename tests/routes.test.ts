@@ -24,6 +24,7 @@ const whatsappRoute = await import("@/app/api/assistants/[id]/whatsapp/route");
 const whatsappTestRoute = await import("@/app/api/assistants/[id]/whatsapp/test/route");
 const conversationRoute = await import("@/app/api/conversations/[id]/route");
 const documentRoute = await import("@/app/api/documents/[id]/route");
+const businessRoute = await import("@/app/api/assistants/[id]/business/route");
 
 type Fixture = ReturnType<typeof seed>;
 type Handler = (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
@@ -46,6 +47,7 @@ const cases: Case[] = [
   { name: "DELETE whatsapp", need: "manage", handler: whatsappRoute.DELETE, id: (f) => f.assistantId, method: "DELETE" },
   { name: "POST whatsapp test", need: "manage", handler: whatsappTestRoute.POST, id: (f) => f.assistantId, method: "POST", body: { to: "919876543210" } },
   { name: "POST playground chat", need: "knowledge", handler: chatRoute.POST, id: (f) => f.assistantId, method: "POST", body: { message: "hello" } },
+  { name: "PUT business details", need: "knowledge", handler: businessRoute.PUT, id: (f) => f.assistantId, method: "PUT", body: { phone: "+91 80 4123 4567" } },
   { name: "GET documents", need: "knowledge", handler: assistantDocsRoute.GET, id: (f) => f.assistantId },
   {
     name: "POST document",

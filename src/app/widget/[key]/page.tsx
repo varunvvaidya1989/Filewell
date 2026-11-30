@@ -8,6 +8,7 @@ import { avatarSrc } from "@/components/CharacterAvatar";
 import { channelForAssistant } from "@/lib/whatsapp";
 import { resolveLocale, t, welcomeFor, widgetStrings } from "@/lib/i18n/widget";
 import { appNames, appPaths, iconVersion } from "@/lib/app-install";
+import { hasBusiness, parseBusiness } from "@/lib/business";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,10 @@ export default async function WidgetPage({ params, searchParams }: Props) {
   const showBranding = !(a.hide_branding && planFor(owner?.plan).whiteLabel);
   const wa = channelForAssistant(a.id);
   const whatsapp = wa?.enabled && wa.display_number && planFor(owner?.plan).whatsapp ? wa.display_number.replace(/[^\d]/g, "") : null;
+  const business = parseBusiness(a.business_profile);
   return (
     <WidgetChat
+      business={hasBusiness(business) ? business : null}
       publicKey={a.public_key}
       brand={a.brand_name || a.name}
       characterName={a.character_name}
