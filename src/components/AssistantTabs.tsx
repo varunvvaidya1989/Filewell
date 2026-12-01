@@ -15,6 +15,7 @@ export function AssistantTabs({ id, allowed, needsReply = 0 }: { id: string; all
     { href: `${base}/embed`, label: "Embed & share", show: allowed.manage },
     { href: `${base}/whatsapp`, label: "WhatsApp", show: allowed.manage },
     { href: `${base}/conversations`, label: "Inbox", show: allowed.inbox },
+    { href: `${base}/leads`, label: "Leads", show: allowed.inbox },
   ].filter((t) => t.show);
   return (
     <nav className="flex gap-1 overflow-x-auto -mb-px" aria-label="Assistant sections">

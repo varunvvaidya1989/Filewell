@@ -17,8 +17,25 @@ export type ChatEvent =
   | { type: "text"; text: string }
   | { type: "replace"; text: string }
   | { type: "guard"; stage: "input" | "output"; verdict: string; reason: string }
+  | { type: "handoff" }
+  // Agentic mode (input/output only in the dashboard playground).
+  | { type: "tool_call"; id: string; tool: string; title: string; kind: "read" | "write"; input?: unknown }
+  | { type: "tool_result"; id: string; tool: string; status: string; summary?: string; output?: unknown }
+  | { type: "identity_request"; method: string; reason: string }
+  | { type: "confirm_request"; card: ChatConfirmCard }
+  | { type: "confirm_resolved"; id: string; status: "committed" | "declined" | "expired" | "failed" }
   | { type: "done"; messageId: string }
   | { type: "error"; error: string };
+
+/** A summary the customer confirms before the assistant changes something (see src/lib/agent/types.ts). */
+export type ChatConfirmCard = {
+  id: string;
+  title: string;
+  fields: { label: string; value: string }[];
+  note?: string;
+  expiresAt: number;
+  actions: { id: "yes" | "no"; label: string }[];
+};
 
 /** POSTs to a chat endpoint and yields NDJSON events as they stream in. */
 export async function* streamChat(url: string, body: unknown, signal?: AbortSignal): AsyncGenerator<ChatEvent> {

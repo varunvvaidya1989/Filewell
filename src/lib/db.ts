@@ -143,6 +143,80 @@ CREATE TABLE IF NOT EXISTS prompts (
   content TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+-- Agentic assistants (docs/design/agentic-assistant.md). Tenant key: assistant_id.
+-- Per-assistant tool overrides; tools without a row use their defaults.
+CREATE TABLE IF NOT EXISTS assistant_tools (
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  tool_key TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (assistant_id, tool_key)
+);
+-- A write the assistant proposed and the customer has to confirm. Statuses are validated in code
+-- (no CHECK) because later phases add more of them.
+CREATE TABLE IF NOT EXISTS pending_confirmations (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  tool_key TEXT NOT NULL,
+  tool_call_id TEXT NOT NULL,
+  input_json TEXT NOT NULL,
+  card_json TEXT NOT NULL,
+  prepared_json TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  expires_at INTEGER NOT NULL,
+  decided_at INTEGER,
+  decided_via TEXT,
+  result_json TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pending_one_live ON pending_confirmations(conversation_id) WHERE status IN ('pending','committing');
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  name TEXT NOT NULL DEFAULT '',
+  phone TEXT,
+  email TEXT,
+  interest TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'lead',
+  status TEXT NOT NULL DEFAULT 'new',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS leads_assistant ON leads(assistant_id, created_at);
+-- Append-only audit of every tool call (DPDP). Input and output are encrypted.
+CREATE TABLE IF NOT EXISTS tool_calls (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  turn_id TEXT NOT NULL,
+  model_call_id TEXT,
+  tool_key TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  phase TEXT NOT NULL,
+  status TEXT NOT NULL,
+  deny_reason TEXT,
+  latency_ms INTEGER,
+  actor TEXT NOT NULL DEFAULT 'customer',
+  idempotency_key TEXT,
+  payload_enc TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tool_calls_conv ON tool_calls(conversation_id, created_at);
+CREATE INDEX IF NOT EXISTS tool_calls_assistant ON tool_calls(assistant_id, created_at);
+CREATE TABLE IF NOT EXISTS owner_alerts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assistant_id TEXT REFERENCES assistants(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL,
+  dedupe_key TEXT UNIQUE,
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER
+);
 `;
 
 export function db(): Database.Database {
@@ -200,12 +274,39 @@ function migrate(conn: Database.Database) {
   add("guardrails", "INTEGER NOT NULL DEFAULT 1");
   // Business details (JSON, see src/lib/business.ts) for the app's About screen and the prompt.
   add("business_profile", "TEXT NOT NULL DEFAULT '{}'");
+  // Agentic assistants: 'rag' (answers from the knowledge base) or 'agentic' (can also use tools).
+  add("mode", "TEXT NOT NULL DEFAULT 'rag'");
+  // Plain-text business rules for the agent (see src/lib/playbook.ts), and the template it started from.
+  add("playbook", "TEXT NOT NULL DEFAULT ''");
+  add("playbook_template", "TEXT");
+  // 'standard' (Sonnet) or 'advanced' (Opus, Agency plan) for agentic turns.
+  add("agent_model", "TEXT NOT NULL DEFAULT 'standard'");
+  add("timezone", "TEXT NOT NULL DEFAULT 'Asia/Kolkata'");
+  // Privacy notice shown before the assistant collects personal details (DPDP).
+  add("consent_text", "TEXT NOT NULL DEFAULT ''");
 
   const mcols = new Set((conn.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name));
   // JSON GuardResult when a guardrail blocked the message or replaced the reply.
   if (!mcols.has("guardrail")) conn.exec("ALTER TABLE messages ADD COLUMN guardrail TEXT");
   // Human hand-off: who on the business side wrote an 'agent' message.
   if (!mcols.has("author_id")) conn.exec("ALTER TABLE messages ADD COLUMN author_id TEXT");
+  // Agentic turns: compact JSON list of the tools used (full detail is in tool_calls) and model steps.
+  if (!mcols.has("tools")) conn.exec("ALTER TABLE messages ADD COLUMN tools TEXT");
+  if (!mcols.has("steps")) conn.exec("ALTER TABLE messages ADD COLUMN steps INTEGER NOT NULL DEFAULT 0");
+
+  const ecols = new Set((conn.prepare("PRAGMA table_info(usage_events)").all() as { name: string }[]).map((c) => c.name));
+  const addE = (name: string, ddl: string) => {
+    if (!ecols.has(name)) conn.exec(`ALTER TABLE usage_events ADD COLUMN ${name} ${ddl}`);
+  };
+  // One 'model_call' row per model call (RAG answer, agent step, guard), for costs and the fair-use ceiling.
+  addE("assistant_id", "TEXT");
+  addE("conversation_id", "TEXT");
+  addE("model", "TEXT");
+  addE("cache_read_tokens", "INTEGER NOT NULL DEFAULT 0");
+  addE("cache_write_tokens", "INTEGER NOT NULL DEFAULT 0");
+  addE("reasoning_tokens", "INTEGER NOT NULL DEFAULT 0");
+  /** Model cost in millionths of a US dollar. */
+  addE("cost_micros", "INTEGER NOT NULL DEFAULT 0");
 
   const ccols = new Set((conn.prepare("PRAGMA table_info(conversations)").all() as { name: string }[]).map((c) => c.name));
   const addC = (name: string, ddl: string) => {
@@ -217,6 +318,21 @@ function migrate(conn: Database.Database) {
   addC("handled_by", "TEXT");
   addC("last_customer_at", "INTEGER");
   addC("last_agent_at", "INTEGER");
+  // Verified customer identity (WhatsApp: the sender's number) and when they accepted the privacy notice.
+  addC("verified_phone", "TEXT");
+  addC("verified_via", "TEXT");
+  addC("consent_at", "INTEGER");
+
+  // Versioned steps for anything beyond adding a column.
+  const version = conn.pragma("user_version", { simple: true }) as number;
+  if (version < 1) {
+    conn.transaction(() => {
+      // A WhatsApp sender's number is verified by Meta.
+      conn.exec("UPDATE conversations SET verified_phone = visitor_id, verified_via = 'whatsapp' WHERE source = 'whatsapp' AND visitor_id IS NOT NULL AND verified_phone IS NULL");
+      conn.exec("CREATE INDEX IF NOT EXISTS usage_user_month_kind ON usage_events(user_id, month, kind)");
+      conn.pragma("user_version = 1");
+    })();
+  }
   // Backfill characters for assistants created before characters existed.
   const missing = conn.prepare("SELECT id, user_id FROM assistants WHERE character_name = '' OR avatar_seed = ''").all() as { id: string; user_id: string }[];
   if (missing.length) {
@@ -277,6 +393,16 @@ export type Assistant = {
   business_profile: string;
   /** 1 = keep conversations on the business and check replies; 0 = off. */
   guardrails: number;
+  /** "rag" answers from the knowledge base; "agentic" can also use tools (Growth and Agency). */
+  mode: "rag" | "agentic";
+  /** Plain-text business rules for agentic mode. */
+  playbook: string;
+  playbook_template: string | null;
+  /** "standard" (Sonnet) or "advanced" (Opus, Agency plan) for agentic turns. */
+  agent_model: "standard" | "advanced";
+  timezone: string;
+  /** Privacy notice shown before the assistant collects personal details. */
+  consent_text: string;
   created_at: number;
 };
 
@@ -316,6 +442,11 @@ export type Conversation = {
   last_customer_at: number | null;
   /** Last reply from a person on the business side. */
   last_agent_at: number | null;
+  /** Verified customer phone (digits only); WhatsApp conversations use the sender number. */
+  verified_phone: string | null;
+  verified_via: "whatsapp" | "otp" | "booking_ref" | null;
+  /** When the customer accepted the privacy notice. */
+  consent_at: number | null;
   created_at: number;
   updated_at: number;
 };
@@ -333,6 +464,24 @@ export type Message = {
   guardrail: string | null;
   /** For "agent" messages: the user who wrote it. */
   author_id: string | null;
+  /** Agentic turns: JSON list of tools used (ToolActivity in src/lib/agent/types.ts). */
+  tools: string | null;
+  steps: number;
+  created_at: number;
+};
+
+export type Lead = {
+  id: string;
+  assistant_id: string;
+  conversation_id: string | null;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  interest: string;
+  note: string;
+  /** "lead", or "callback" when the customer asked a person to get back to them. */
+  kind: "lead" | "callback";
+  status: "new" | "contacted" | "closed";
   created_at: number;
 };
 

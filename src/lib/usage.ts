@@ -1,6 +1,7 @@
 import "server-only";
 import { db, currentMonth, now, type User } from "./db";
-import { planFor } from "./plans";
+import { MODEL_PRICES, planFor, usdToInr } from "./plans";
+import { newId } from "./ids";
 
 export type UsageSummary = {
   month: string;
@@ -43,6 +44,87 @@ export function recordMessageUsage(userId: string, inputTokens: number, outputTo
   db()
     .prepare("INSERT INTO usage_events (user_id, month, kind, input_tokens, output_tokens, created_at) VALUES (?, ?, 'message', ?, ?, ?)")
     .run(userId, currentMonth(), inputTokens, outputTokens, now());
+}
+
+export type ModelCallUsage = {
+  model: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  reasoningTokens?: number;
+};
+
+/** Cost of one model call in millionths of a dollar. Input tokens include cached ones, which are priced separately. */
+export function costMicros(u: ModelCallUsage): number {
+  const p = MODEL_PRICES[u.model];
+  if (!p) return 0;
+  const read = u.cacheReadTokens || 0;
+  const write = u.cacheWriteTokens || 0;
+  const plain = Math.max(0, (u.inputTokens || 0) - read - write);
+  return Math.round(plain * p.input + read * p.cacheRead + write * p.cacheWrite + (u.outputTokens || 0) * p.output);
+}
+
+/**
+ * One row per model call (RAG answer, agent step), kind 'model_call'. These don't count as
+ * messages; they feed the cost view and the fair-use ceiling.
+ */
+export function recordModelCall(userId: string, ctx: { assistantId: string; conversationId: string }, u: ModelCallUsage) {
+  db()
+    .prepare(
+      `INSERT INTO usage_events (user_id, month, kind, input_tokens, output_tokens, assistant_id, conversation_id, model,
+         cache_read_tokens, cache_write_tokens, reasoning_tokens, cost_micros, created_at)
+       VALUES (?, ?, 'model_call', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      userId,
+      currentMonth(),
+      u.inputTokens || 0,
+      u.outputTokens || 0,
+      ctx.assistantId,
+      ctx.conversationId,
+      u.model,
+      u.cacheReadTokens || 0,
+      u.cacheWriteTokens || 0,
+      u.reasoningTokens || 0,
+      costMicros(u),
+      now(),
+    );
+}
+
+/** Model cost this month for an account, in rupees. */
+export function modelCostInr(userId: string): number {
+  const r = db()
+    .prepare("SELECT COALESCE(SUM(cost_micros),0) AS c FROM usage_events WHERE user_id = ? AND month = ? AND kind = 'model_call'")
+    .get(userId, currentMonth()) as { c: number };
+  return (r.c / 1e6) * usdToInr();
+}
+
+/**
+ * Whether agentic turns may run for this owner: the plan allows them and the monthly fair-use
+ * ceiling isn't used up. At 80% an alert is raised for the owner (once per month).
+ */
+export function agentAllowed(user: Pick<User, "id" | "plan">): boolean {
+  const plan = planFor(user.plan);
+  if (!plan.agentic) return false;
+  const used = modelCostInr(user.id);
+  if (used >= plan.modelCostCeilingInr * 0.8) {
+    const month = currentMonth();
+    const full = used >= plan.modelCostCeilingInr;
+    db()
+      .prepare("INSERT OR IGNORE INTO owner_alerts (id, user_id, kind, message, dedupe_key, created_at) VALUES (?, ?, 'cost_ceiling', ?, ?, ?)")
+      .run(
+        newId("alr"),
+        user.id,
+        full
+          ? `Your assistants used this month's AI allowance, so they answer from the knowledge base only (no tools) until ${month} ends.`
+          : "Your assistants have used 80% of this month's AI allowance. At 100% they answer from the knowledge base only until the month ends.",
+        `cost:${user.id}:${month}:${full ? 100 : 80}`,
+        now(),
+      );
+    if (full) return false;
+  }
+  return true;
 }
 
 export class LimitError extends Error {

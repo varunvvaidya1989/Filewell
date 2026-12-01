@@ -11,11 +11,11 @@ This builds on what is already in `src/lib`: `chat.ts` (`runChatTurn`), `llm.ts`
 | Topic | Choice | Why |
 |---|---|---|
 | Where the loop runs | Inside `runChatTurn`, behind a `mode === "agentic"` branch. It replaces only the `streamChat` call. | The guardrails, history, saving, usage and NDJSON stream stay the same for both modes. |
-| Loop engine | `streamText` with `tools`, `stopWhen: [isStepCount(6), awaitingConfirmation, hasToolCall("request_human")]` and `timeout`. | It is already in use, it streams, and it reports `stoppedBy`. |
+| Loop engine | `streamText` with `tools`, `stopWhen: [isStepCount(6), handedOff]`, a `prepareStep` that removes every tool after a proposal, and `timeout`. | It is already in use, it streams, and it reports `stoppedBy`. |
 | Confirm before write | Our own **propose, then commit** using `pending_confirmations`. We do not use SDK `toolApproval` here. | The commit runs the stored input in code with no model in the path. It works with WhatsApp buttons and a plain "haan". It needs no SDK message persistence. |
 | Tool shape | `ToolProvider` creates `ToolMeta` and the code that runs it. The registry wraps every tool in the **policy layer**. | Safety comes from metadata, with no code per business. |
 | Background jobs | A SQLite `jobs` table plus an in-process runner started from `src/instrumentation.ts`. | Single machine, no new infrastructure, and the claim query carries over to Postgres. |
-| Model for agentic turns | **Decision needed (see §9).** Recommendation: Sonnet 5.5 for agentic mode, with Opus 5.5 optional. | Cost: see §7. |
+| Model for agentic turns | **Decided:** Sonnet 5.5 by default, with Opus 5.5 as an "advanced" option on the Agency plan. | Cost: see §7. |
 
 ---
 
@@ -503,7 +503,8 @@ sequenceDiagram
     P->>S: prepare(): re-check slot, create HELD booking
     P->>DB: pending_confirmations (pending, input, card) · tool_calls (propose)
     P-->>L: {status: needs_confirmation}
-    L-->>R: stopWhen(awaitingConfirmation)
+    L->>L: next step has no tools (prepareStep), so the model writes its reply
+    L-->>R: loop ends: the model answered
     R->>G: leak detector (allowedText = KB + tool text), checkOutput(sources + tool results)
     R-->>C: short lead-in text + confirm_request {card}
     R->>DB: save messages (tools summary), usage_events per step
@@ -564,11 +565,13 @@ sequenceDiagram
 ### 3.4 Stop conditions, timeouts, abort, concurrency
 
 ```ts
-stopWhen: [isStepCount(MAX_STEPS), hasToolCall("request_human"), awaitingConfirmation],
-timeout: { totalMs: 45_000, stepMs: 25_000, toolMs: 8_000, tools: { find_slotsMs: 12_000 } },
-prepareStep: ({ stepNumber }) => (stepNumber >= MAX_STEPS - 1 ? { activeTools: [] } : undefined), // last step must answer
+stopWhen: [isStepCount(MAX_STEPS), () => turn.handoff], // a WhatsApp hand-off ends at once, with a fixed acknowledgement
+timeout: { totalMs: 45_000, stepMs: 25_000, toolMs: 12_000 },
+// On the last step, or after a proposal or a callback request, no tools are offered: the model must answer.
+prepareStep: ({ stepNumber }) => (stepNumber >= MAX_STEPS - 1 || turn.proposed || turn.ended ? { activeTools: [] } : undefined),
 ```
 
+- **Why the loop doesn't stop at the proposal:** Sonnet 5.5 and Opus 5.5 return text written *before* a tool call as hidden progress notes. If the loop stopped right after the proposal, the customer would get no reply. One more step without tools lets the model write the "please check and confirm" line in the customer's language. This replaces the earlier `awaitingConfirmation` stop condition and was changed during Phase 1.
 - **Step cap:** on the last step no tools are active (`activeTools: []`), so the model must answer. If no text comes back anyway, append a localised fallback that offers a callback.
 - **Tool timeout or error:** the SDK gives the model a `tool-error`. Policy audits `timeout` and the connection's error count goes up. The instructions say: *if a tool fails, apologise briefly and offer `request_human` or `capture_lead`; never guess availability.*
 - **Total timeout or provider error:** this is the existing `catch` in `runChatTurn` with its localised visitor message. In agentic mode the message also offers to take contact details.
@@ -1158,6 +1161,14 @@ To make the model injectable, `agent/loop.ts` gets its model from `agentModel()`
 ---
 
 ## 9. Open risks and decisions
+
+**Decided on 1 December 2026** (built in Phase 1):
+- **#1, model:** Sonnet 5.5 is the default for agentic turns. Opus 5.5 is an "advanced" option on the Agency plan.
+- **#1, limits:** one customer turn counts as one message. On top of that, each account has a monthly fair-use ceiling on model cost: the owner is alerted at 80%, and at 100% assistants answer in RAG mode until the month ends.
+- **#3:** `capture_lead` and `request_human` run without a confirmation card.
+- **#10:** `request_human` handles hand-off, and the `wantsHuman` regex stays as a pre-check on WhatsApp.
+
+The other rows below are still open.
 
 | # | Decision or risk | Recommendation |
 |---|---|---|

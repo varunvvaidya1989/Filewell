@@ -23,6 +23,14 @@ export type Plan = {
   whatsapp: boolean;
   /** Client logins: people outside the account who can edit knowledge or read the inbox. */
   clientLogins: number;
+  /** Agentic mode: the assistant can use tools (lead capture, hand-off, bookings…). */
+  agentic: boolean;
+  /** Most model steps in one agentic turn. */
+  maxSteps: number;
+  /** "advanced" agent model (Opus) allowed. */
+  advancedModel: boolean;
+  /** Fair-use ceiling on model cost per month, in rupees. At 80% the owner is alerted; at 100% assistants answer in RAG mode. */
+  modelCostCeilingInr: number;
   features: string[];
 };
 
@@ -39,6 +47,10 @@ export const PLANS: Record<PlanId, Plan> = {
     whiteLabel: false,
     whatsapp: false,
     clientLogins: 0,
+    agentic: false,
+    maxSteps: 0,
+    advancedModel: false,
+    modelCostCeilingInr: 300,
     features: ["1 AI character", "100 AI messages / month", "10 knowledge sources", "Embeddable website widget", "Conversation inbox"],
   },
   growth: {
@@ -53,6 +65,10 @@ export const PLANS: Record<PlanId, Plan> = {
     whiteLabel: false,
     whatsapp: true,
     clientLogins: 5,
+    agentic: true,
+    maxSteps: 5,
+    advancedModel: false,
+    modelCostCeilingInr: 1200,
     features: ["5 AI characters", "1,500 AI messages / month", "100 knowledge sources", "WhatsApp channel for every character", "5 client logins", "Custom avatar, colours & personality"],
   },
   agency: {
@@ -67,6 +83,10 @@ export const PLANS: Record<PlanId, Plan> = {
     whiteLabel: true,
     whatsapp: true,
     clientLogins: 50,
+    agentic: true,
+    maxSteps: 6,
+    advancedModel: true,
+    modelCostCeilingInr: 3200,
     features: [
       "25 AI characters",
       "6,000 AI messages / month",
@@ -101,3 +121,16 @@ const inr2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR"
 
 /** ₹1,499 — whole rupees use no decimals, otherwise two. */
 export const formatINR = (rupees: number) => (Number.isInteger(rupees) ? inr0 : inr2).format(rupees);
+
+/**
+ * List prices in US dollars per million tokens (Anthropic first-party; the Vercel AI Gateway passes them through).
+ * Models not listed are recorded with cost 0. Update when prices change.
+ */
+export const MODEL_PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
+  "anthropic/claude-opus-5.5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "anthropic/claude-sonnet-5.5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "anthropic/claude-haiku-5.5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+};
+
+/** Rupees per US dollar for the fair-use ceiling. */
+export const usdToInr = () => Number(process.env.USD_INR) || 88;

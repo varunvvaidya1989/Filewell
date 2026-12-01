@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { instructionLeakDetector, isBlocked, quickScreen, refusalKey } from "@/lib/guardrails";
+import { businessBlock, instructionLeakDetector, isBlocked, quickScreen, refusalKey } from "@/lib/guardrails";
 import { RAG_INSTRUCTIONS } from "@/lib/llm";
 
 describe("quickScreen", () => {
@@ -92,5 +92,22 @@ describe("helpers", () => {
     expect(refusalKey({ stage: "output", verdict: "made_up_facts", reason: "", by: "model" })).toBe("unsure");
     expect(refusalKey({ stage: "input", verdict: "manipulation", reason: "", by: "rule" })).toBe("notAllowed");
     expect(refusalKey({ stage: "output", verdict: "unsafe", reason: "", by: "model" })).toBe("notAllowed");
+  });
+});
+
+describe("businessBlock", () => {
+  const assistant = {
+    name: "Clinic",
+    brand_name: "Mehta Dental",
+    character_name: "Tess",
+    character_role: "front desk",
+    system_prompt: "Be helpful.",
+    playbook: "For anything urgent, ask them to go to the nearest emergency department.",
+  };
+  it("gives the checks the playbook in agentic mode, so following it isn't flagged", () => {
+    expect(businessBlock({ assistant: { ...assistant, mode: "agentic" }, documentTitles: [] })).toContain("nearest emergency department");
+  });
+  it("leaves the playbook out in RAG mode, where it isn't used", () => {
+    expect(businessBlock({ assistant: { ...assistant, mode: "rag" }, documentTitles: [] })).not.toContain("emergency");
   });
 });

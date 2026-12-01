@@ -10,6 +10,8 @@ import { rateLimit } from "./ratelimit";
 import { localeFromText, resolveLocale, t } from "./i18n/widget";
 import { handBack, handoffExpired, noteCustomerMessage, replyWindowOpen, saveAgentMessage, saveCustomerMessage, startWaiting, wantsHuman } from "./handoff";
 import { HttpError } from "./api";
+import { cardText } from "./agent/confirm-card";
+import type { ConfirmCard } from "./agent/types";
 
 /**
  * WhatsApp channel via Meta's WhatsApp Cloud API.
@@ -63,6 +65,31 @@ export async function sendText(channel: WhatsAppChannel, to: string, text: strin
   for (const part of splitMessage(text)) {
     await graph(channel, { messaging_product: "whatsapp", recipient_type: "individual", to, type: "text", text: { preview_url: false, body: part } });
   }
+}
+
+/**
+ * Interactive reply buttons (at most 3, titles ≤ 20 characters, body ≤ 1,024). Inside the 24-hour
+ * customer-service window these are normal session messages and need no template.
+ */
+export async function sendButtons(channel: WhatsAppChannel, to: string, body: string, buttons: { id: string; title: string }[]) {
+  await graph(channel, {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "interactive",
+    interactive: {
+      type: "button",
+      body: { text: body.slice(0, 1024) },
+      action: { buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id.slice(0, 256), title: b.title.slice(0, 20) } })) },
+    },
+  });
+}
+
+/** Reply-button id for a confirmation card answer: "cfm_x:yes" / "cfm_x:no". */
+export const confirmButtonId = (cardId: string, decision: "yes" | "no") => `${cardId}:${decision}`;
+export function parseConfirmButton(id: string | undefined): { id: string; decision: "yes" | "no" } | null {
+  const m = id?.match(/^(cfm_[\w-]+):(yes|no)$/);
+  return m ? { id: m[1], decision: m[2] as "yes" | "no" } : null;
 }
 
 export const markRead = (channel: WhatsAppChannel, messageId: string) =>
@@ -125,12 +152,13 @@ function conversationFor(assistant: Assistant, waId: string, name: string | unde
 }
 
 /** Runs the normal chat pipeline and collects the streamed answer. */
-async function collectReply(stream: ReadableStream<Uint8Array>): Promise<{ text: string; error?: string }> {
+async function collectReply(stream: ReadableStream<Uint8Array>): Promise<{ text: string; error?: string; card?: ConfirmCard }> {
   const reader = stream.getReader();
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
   let error: string | undefined;
+  let card: ConfirmCard | undefined;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -146,12 +174,21 @@ async function collectReply(stream: ReadableStream<Uint8Array>): Promise<{ text:
       // customer never sees the original.
       else if (ev.type === "replace") text = ev.text;
       else if (ev.type === "error") error = ev.error;
+      // Agentic mode: a write waits for the customer's confirmation (tool events are not sent on WhatsApp).
+      else if (ev.type === "confirm_request") card = ev.card;
     }
   }
-  return { text, error };
+  return { text, error, card };
 }
 
-type InboundMessage = { from: string; id: string; type: string; text?: { body?: string }; interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } }; button?: { text?: string } };
+type InboundMessage = {
+  from: string;
+  id: string;
+  type: string;
+  text?: { body?: string };
+  interactive?: { button_reply?: { id?: string; title?: string }; list_reply?: { id?: string; title?: string } };
+  button?: { text?: string; payload?: string };
+};
 type WebhookBody = {
   object?: string;
   entry?: { changes?: { field?: string; value?: { metadata?: { phone_number_id?: string }; contacts?: { wa_id?: string; profile?: { name?: string } }[]; messages?: InboundMessage[] } }[] }[];
@@ -227,9 +264,22 @@ async function handleMessage(channel: WhatsAppChannel, msg: InboundMessage, name
     return;
   }
 
-  const { text: answer, error } = await collectReply(runChatTurn({ assistant, owner, conversation, userText: customerText, locale }));
+  // A tap on a confirmation card's button (agentic mode) is a structured answer, not free text.
+  const confirm = parseConfirmButton(msg.interactive?.button_reply?.id);
+  const { text: answer, error, card } = await collectReply(runChatTurn({ assistant, owner, conversation, userText: customerText, locale, action: { confirm } }));
   const reply = error && !answer ? t(locale, "cantAnswerNow") : toWhatsApp(answer);
-  await sendText(channel, msg.from, reply);
+  if (reply) await sendText(channel, msg.from, reply);
+  if (card)
+    await sendButtons(
+      channel,
+      msg.from,
+      toWhatsApp(cardText(card)),
+      card.actions.map((a) => ({ id: confirmButtonId(card.id, a.id), title: a.label })),
+    ).catch(async (e) => {
+      // Buttons failed (e.g. the 24-hour window closed): send the card as text; "yes" / "no" still works.
+      console.error("[whatsapp] buttons", e);
+      await sendText(channel, msg.from, `${toWhatsApp(cardText(card))}\n\n${t(locale, "confirmReply")}`);
+    });
   conn.prepare("UPDATE whatsapp_channels SET last_error = NULL WHERE assistant_id = ?").run(channel.assistant_id);
 }
 

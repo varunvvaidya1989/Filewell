@@ -6,4 +6,5 @@ import path from "node:path";
 // and embeddings use the built-in local embedder (no network calls).
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "filewell-test-"));
 process.env.DATABASE_PATH = path.join(dir, "test.db");
-delete process.env.AI_GATEWAY_API_KEY;
+// Behaviour evals (tests/agent-evals, EVAL=1) call real models, so they keep the key.
+if (!process.env.EVAL) delete process.env.AI_GATEWAY_API_KEY;

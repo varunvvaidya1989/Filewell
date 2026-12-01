@@ -5,7 +5,8 @@
  *   - refuse it with 403 (has some access, not this permission) or 404 (no access at all).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "@/lib/db";
+import { db, now, type User } from "@/lib/db";
+import { newId } from "@/lib/ids";
 import type { Permission } from "@/lib/access";
 import { grant, makeUser, seed } from "./helpers";
 
@@ -25,8 +26,15 @@ const whatsappTestRoute = await import("@/app/api/assistants/[id]/whatsapp/test/
 const conversationRoute = await import("@/app/api/conversations/[id]/route");
 const documentRoute = await import("@/app/api/documents/[id]/route");
 const businessRoute = await import("@/app/api/assistants/[id]/business/route");
+const leadsRoute = await import("@/app/api/assistants/[id]/leads/route");
 
 type Fixture = ReturnType<typeof seed>;
+
+function makeLead(assistantId: string): string {
+  const id = newId("led");
+  db().prepare("INSERT INTO leads (id, assistant_id, name, phone, created_at) VALUES (?, ?, 'Asha', '919876543210', ?)").run(id, assistantId, now());
+  return id;
+}
 type Handler = (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 type Case = {
   name: string;
@@ -35,7 +43,8 @@ type Case = {
   id: (f: Fixture) => string;
   method?: string;
   query?: string;
-  body?: unknown;
+  /** A value, or a function of the fixture (e.g. to create a record first). */
+  body?: unknown | ((f: Fixture) => unknown);
 };
 
 const cases: Case[] = [
@@ -68,6 +77,8 @@ const cases: Case[] = [
   { name: "GET WhatsApp conversation", need: "inbox", handler: conversationRoute.GET, id: (f) => f.whatsappConv },
   { name: "PATCH widget conversation", need: "manage", handler: conversationRoute.PATCH, id: (f) => f.widgetConv, method: "PATCH", body: { title: "x" } },
   { name: "DELETE WhatsApp conversation", need: "manage", handler: conversationRoute.DELETE, id: (f) => f.whatsappConv, method: "DELETE" },
+  { name: "GET leads", need: "inbox", handler: leadsRoute.GET, id: (f) => f.assistantId },
+  { name: "PATCH lead", need: "reply", handler: leadsRoute.PATCH, id: (f) => f.assistantId, method: "PATCH", body: (f: Fixture) => ({ leadId: makeLead(f.assistantId), status: "closed" }) },
 ];
 
 type Who = { label: string; make: (f: Fixture) => User; grants: Permission[] | "owner" | "admin" | "none" };
@@ -106,7 +117,7 @@ function expected(who: Who, need: Permission): "allow" | 403 | 404 {
 async function call(c: Case, f: Fixture) {
   const init: RequestInit = { method: c.method || "GET" };
   if (c.body !== undefined) {
-    init.body = JSON.stringify(c.body);
+    init.body = JSON.stringify(typeof c.body === "function" ? (c.body as (f: Fixture) => unknown)(f) : c.body);
     init.headers = { "content-type": "application/json" };
   }
   const res = await c.handler(new Request(`http://test.local/x${c.query || ""}`, init), { params: Promise.resolve({ id: c.id(f) }) });
