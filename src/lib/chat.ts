@@ -198,7 +198,8 @@ export function runChatTurn(opts: {
           const lastUser = context ? `<knowledge_base>\n${context}\n</knowledge_base>\n\n${userText}` : userText;
           const messages: ChatTurn[] = [...history, { role: "user", content: lastUser }];
           const details = businessPrompt(parseBusiness(assistant.business_profile), brand);
-          const character = details ? `${characterPrompt({ ...assistant, brand })}\n\n${details}` : characterPrompt({ ...assistant, brand });
+          const persona = characterPrompt({ ...assistant, brand });
+          const character = details ? `${persona}\n\n${details}` : persona;
           const gen = new AbortController();
           abort.signal.addEventListener("abort", () => gen.abort(), { once: true });
           const result = streamChat({ character, system: assistant.system_prompt, messages, signal: gen.signal });
@@ -228,8 +229,9 @@ export function runChatTurn(opts: {
             }
           };
           // Guardrail 3: stop as soon as the reply starts repeating the assistant's instructions.
+          // Business details are left out: they are there to be told to customers.
           const leaks = guardOn
-            ? instructionLeakDetector([RAG_INSTRUCTIONS, character], assistant.system_prompt, sources.map((s) => s.content).join("\n\n"))
+            ? instructionLeakDetector([RAG_INSTRUCTIONS, persona], assistant.system_prompt, sources.map((s) => s.content).join("\n\n"))
             : () => false;
           let leakGuard: GuardResult | null = null;
 
