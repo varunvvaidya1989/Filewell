@@ -1,34 +1,35 @@
-# Fly.io config. The GitHub Actions workflow (.github/workflows/fly-deploy.yml) passes the real
-# app name with --app, so the name below is only a default for manual `fly deploy`.
-app = "filewell"
-primary_region = "bom"  # Mumbai — closest to Indian users
+# fly.toml app configuration file generated for filewell on 2026-11-30T09:52:03Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'filewell'
+primary_region = 'sin'
 
 [build]
-
 [env]
-  PORT = "3000"
-  DATABASE_PATH = "/data/filewell.db"
+  DATABASE_PATH = '/data/filewell.db'
+  PORT = '3000'
 
-# SQLite lives on this volume, so run exactly one machine (deploy with --ha=false).
 [[mounts]]
-  source = "filewell_data"
-  destination = "/data"
+  source = 'filewell_data'
+  destination = '/data'
 
 [http_service]
   internal_port = 3000
   force_https = true
-  # Keep the machine running: WhatsApp replies and webhooks are processed in the background.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [[http_service.checks]]
-    grace_period = "30s"
-    interval = "30s"
-    timeout = "5s"
-    method = "GET"
-    path = "/api/health"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '30s'
+    method = 'GET'
+    path = '/api/health'
 
 [[vm]]
-  memory = "1gb"
+  memory = '1gb'
+  cpu_kind = 'shared'
   cpus = 1
