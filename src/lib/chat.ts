@@ -228,7 +228,9 @@ export function runChatTurn(opts: {
             }
           };
           // Guardrail 3: stop as soon as the reply starts repeating the assistant's instructions.
-          const leaks = guardOn ? instructionLeakDetector([RAG_INSTRUCTIONS, character], assistant.system_prompt) : () => false;
+          const leaks = guardOn
+            ? instructionLeakDetector([RAG_INSTRUCTIONS, character], assistant.system_prompt, sources.map((s) => s.content).join("\n\n"))
+            : () => false;
           let leakGuard: GuardResult | null = null;
 
           try {
