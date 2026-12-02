@@ -101,6 +101,8 @@ export interface ToolProvider {
   id: ProviderId;
   /** Tools for this assistant on this channel. Must not call the network. */
   listTools(a: { assistant: Assistant; channel: Channel }): ToolMeta[];
+  /** Short notes for the turn context when a capability is down (e.g. "booking is unavailable: offer a callback"). */
+  notes?(a: { assistant: Assistant; channel: Channel }): string[];
   /** Reads, and low-risk writes that need no confirmation. */
   execute(meta: ToolMeta, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome>;
   /** Confirmed writes, step 1: check rules and reserve, without changing outside records. */

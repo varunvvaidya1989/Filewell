@@ -16,6 +16,8 @@ export function turnContext(o: {
   channel: Channel;
   now: number;
   resolution: Resolution;
+  /** Capabilities that are down this turn, with what to do instead. */
+  notes?: string[];
 }): string {
   const tz = o.assistant.timezone || "Asia/Kolkata";
   let date: string;
@@ -40,5 +42,6 @@ export function turnContext(o: {
     lines.push(`The customer confirmed "${r.card.title}" and it is still being processed. Tell them it's in progress and that they'll get the confirmation shortly; don't say it's done or failed.`);
   else if (r.kind === "open")
     lines.push(`"${r.card.title}" is waiting for the customer's confirmation. If they changed a detail, propose it again with the change; otherwise remind them to confirm.`);
+  for (const n of o.notes || []) lines.push(n);
   return `<turn_context>\n${lines.join("\n")}\n</turn_context>`;
 }

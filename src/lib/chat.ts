@@ -22,7 +22,7 @@ import {
   type GuardContext,
   type GuardResult,
 } from "./guardrails";
-import { buildTurnTools, findTool } from "./agent/registry";
+import { buildTurnTools, findTool, providerNotes } from "./agent/registry";
 import { resolvePending, withdraw, type Resolution } from "./agent/confirm";
 import { cardText } from "./agent/confirm-card";
 import { runAgentLoop } from "./agent/loop";
@@ -339,7 +339,8 @@ export function runChatTurn(opts: {
               .filter(Boolean)
               .join("\n\n");
             const kb = context ? `<knowledge_base>\n${context}\n</knowledge_base>\n\n` : "";
-            const lastUser = `${turnContext({ assistant, conversation, channel, now: ctxBase.now, resolution })}\n\n${kb}${userText}`;
+            const notes = providerNotes(assistant, channel);
+            const lastUser = `${turnContext({ assistant, conversation, channel, now: ctxBase.now, resolution, notes })}\n\n${kb}${userText}`;
             const messages = [...history, { role: "user", content: lastUser }] as ModelMessage[];
             result = runAgentLoop({ modelId, system, messages, tools, maxSteps: Math.max(2, plan.maxSteps), turn: t, signal: gen.signal }) as unknown as ReturnType<
               typeof streamChat

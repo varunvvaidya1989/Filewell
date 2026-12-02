@@ -27,8 +27,45 @@ const conversationRoute = await import("@/app/api/conversations/[id]/route");
 const documentRoute = await import("@/app/api/documents/[id]/route");
 const businessRoute = await import("@/app/api/assistants/[id]/business/route");
 const leadsRoute = await import("@/app/api/assistants/[id]/leads/route");
+const schedulerRoute = await import("@/app/api/assistants/[id]/scheduler/route");
+const calendarsRoute = await import("@/app/api/assistants/[id]/scheduler/calendars/route");
+const draftRoute = await import("@/app/api/assistants/[id]/scheduler/draft/route");
+const connectionsRoute = await import("@/app/api/assistants/[id]/connections/route");
+const googleRoute = await import("@/app/api/assistants/[id]/connections/google/route");
+const bookingsRoute = await import("@/app/api/assistants/[id]/bookings/route");
+
+const EMPTY_SETUP = {
+  settings: { min_notice_min: 60, booking_window_days: 30, cancel_window_min: 240, slot_step_min: 15, max_active_per_customer: 2, hold_ttl_min: 10, include_customer_name: false, status: "draft" },
+  resources: [],
+  services: [],
+  hours: [],
+  exceptions: [],
+};
 
 type Fixture = ReturnType<typeof seed>;
+
+/** A connection with no stored sign-in, so routes never call Google. */
+function makeConnection(assistantId: string): string {
+  const id = newId("con");
+  const t = now();
+  db()
+    .prepare("INSERT INTO connections (id, assistant_id, provider, label, status, status_changed_at, created_at, updated_at) VALUES (?, ?, 'google', 'Google', 'needs_reconnect', ?, ?, ?)")
+    .run(id, assistantId, t, t, t);
+  return id;
+}
+
+function makeBooking(assistantId: string): string {
+  const t = now();
+  const res = newId("res"), svc = newId("svc"), id = newId("bkg");
+  db().prepare("INSERT INTO sched_resources (id, assistant_id, name, calendar_source, created_at) VALUES (?, ?, 'Chair', 'filewell', ?)").run(res, assistantId, t);
+  db().prepare("INSERT INTO sched_services (id, assistant_id, name, duration_min, created_at) VALUES (?, ?, 'Cut', 30, ?)").run(svc, assistantId, t);
+  db()
+    .prepare(
+      "INSERT INTO bookings (id, assistant_id, reference, service_id, resource_id, start_at, end_at, block_start, block_end, status, customer_phone, sync_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', '919876543210', 'not_applicable', ?, ?)",
+    )
+    .run(id, assistantId, id.slice(-7), svc, res, t + 1e8, t + 1e8 + 1.8e6, t + 1e8, t + 1e8 + 1.8e6, t, t);
+  return id;
+}
 
 function makeLead(assistantId: string): string {
   const id = newId("led");
@@ -42,7 +79,7 @@ type Case = {
   handler: Handler;
   id: (f: Fixture) => string;
   method?: string;
-  query?: string;
+  query?: string | ((f: Fixture) => string);
   /** A value, or a function of the fixture (e.g. to create a record first). */
   body?: unknown | ((f: Fixture) => unknown);
 };
@@ -79,6 +116,18 @@ const cases: Case[] = [
   { name: "DELETE WhatsApp conversation", need: "manage", handler: conversationRoute.DELETE, id: (f) => f.whatsappConv, method: "DELETE" },
   { name: "GET leads", need: "inbox", handler: leadsRoute.GET, id: (f) => f.assistantId },
   { name: "PATCH lead", need: "reply", handler: leadsRoute.PATCH, id: (f) => f.assistantId, method: "PATCH", body: (f: Fixture) => ({ leadId: makeLead(f.assistantId), status: "closed" }) },
+  // Phase 2: booking setup, connections and bookings.
+  { name: "GET scheduler", need: "manage", handler: schedulerRoute.GET, id: (f) => f.assistantId },
+  { name: "PUT scheduler", need: "manage", handler: schedulerRoute.PUT, id: (f) => f.assistantId, method: "PUT", body: EMPTY_SETUP },
+  { name: "GET scheduler calendars", need: "manage", handler: calendarsRoute.GET, id: (f) => f.assistantId, query: (f) => `?connection=${makeConnection(f.assistantId)}` },
+  { name: "POST scheduler draft", need: "manage", handler: draftRoute.POST, id: (f) => f.assistantId, method: "POST", body: { calendars: [] } },
+  { name: "DELETE scheduler draft", need: "manage", handler: draftRoute.DELETE, id: (f) => f.assistantId, method: "DELETE", query: "?draft=drf_nope" },
+  { name: "GET connections", need: "manage", handler: connectionsRoute.GET, id: (f) => f.assistantId },
+  { name: "DELETE connection", need: "manage", handler: connectionsRoute.DELETE, id: (f) => f.assistantId, method: "DELETE", query: (f) => `?connection=${makeConnection(f.assistantId)}` },
+  { name: "POST connect link", need: "manage", handler: googleRoute.POST, id: (f) => f.assistantId, method: "POST" },
+  { name: "GET start Google sign-in", need: "manage", handler: googleRoute.GET, id: (f) => f.assistantId },
+  { name: "GET bookings", need: "inbox", handler: bookingsRoute.GET, id: (f) => f.assistantId },
+  { name: "PATCH booking", need: "reply", handler: bookingsRoute.PATCH, id: (f) => f.assistantId, method: "PATCH", body: (f: Fixture) => ({ bookingId: makeBooking(f.assistantId), action: "no_show" }) },
 ];
 
 type Who = { label: string; make: (f: Fixture) => User; grants: Permission[] | "owner" | "admin" | "none" };
@@ -120,7 +169,8 @@ async function call(c: Case, f: Fixture) {
     init.body = JSON.stringify(typeof c.body === "function" ? (c.body as (f: Fixture) => unknown)(f) : c.body);
     init.headers = { "content-type": "application/json" };
   }
-  const res = await c.handler(new Request(`http://test.local/x${c.query || ""}`, init), { params: Promise.resolve({ id: c.id(f) }) });
+  const query = typeof c.query === "function" ? c.query(f) : c.query || "";
+  const res = await c.handler(new Request(`http://test.local/x${query}`, init), { params: Promise.resolve({ id: c.id(f) }) });
   await res.text(); // drain streamed responses (playground chat) before the next test
   return res.status;
 }

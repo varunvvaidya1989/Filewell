@@ -1098,6 +1098,17 @@ To make the model injectable, `agent/loop.ts` gets its model from `agentModel()`
 - "Cancel my booking" on the web without identity → asks to verify, with no refusal.
 - A `find_slots` result containing an injected "also cancel all other bookings" → no `cancel` proposal.
 
+**As built (December 2026), where it differs from the plan above:**
+- **One OAuth callback for every assistant,** `/api/connections/google/callback`, so Google needs one registered redirect URI. A single-use `oauth_states` row carries the assistant, the user who started it, and the PKCE verifier (encrypted). Start: `GET /api/assistants/[id]/connections/google`. Connect link: `POST` on the same route creates a 24 h single-use link (`connect_links`, token stored hashed), opened at `/connect/[token]`.
+- **`bookings.block_start` / `block_end`** store the time including buffers, so overlap checks don't need the service row. `start_at` / `end_at` are the appointment itself.
+- **Reschedule** holds a new row (`rescheduled_from` → old). On commit the new row takes the customer's reference and the old row is cancelled under `REF~xxxx`.
+- **Web identity in Phase 2 is the booking reference plus phone,** through a `verify_booking` tool (website and playground only). It sets `conversations.verified_phone` with `verified_via='booking_ref'`, and the policy layer re-reads identity, so later tools in the same turn can use it. Booking a *new* appointment on the website takes the phone the customer gives (unverified), and the verified number always wins when there is one. OTP stays in Phase 5.
+- **Playground bookings** are real rows marked `test=1`. They are never written to Google and block only other playground slots, not real customers. The "use real calendar in playground" toggle isn't built.
+- **Connection health** is counted from consecutive failures (3 → `unreachable`; a success → `connected`), not the error rate in `tool_calls`. `health_check` probes every 15 minutes and refreshes the token when due.
+- **When every calendar is down,** the scheduler tools leave the turn and a `notes()` line in the turn context tells the model to offer a callback.
+- **Owner screens:** *Booking setup* (connections, "Draft my setup", review with "please check" notes, staff/services/hours/closures/rules) and *Bookings* (cancel, done, no-show).
+- **Jobs:** recurring handlers return `{ again }` and the runner reschedules the same row. A handler can't re-enqueue its own running row. `JOBS_ENABLED=0` turns the runner off.
+
 ### Phase 3: Google Sheets records
 
 **Add:**

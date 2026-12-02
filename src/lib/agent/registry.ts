@@ -38,6 +38,11 @@ export function availableTools(assistant: Assistant, channel: Channel): { meta: 
   return out.filter(({ meta }) => (seen.has(meta.name) ? false : (seen.add(meta.name), true)));
 }
 
+/** Notes for the turn context about capabilities that are down this turn (fallback instructions). */
+export function providerNotes(assistant: Assistant, channel: Channel): string[] {
+  return PROVIDERS.flatMap((p) => p.notes?.({ assistant, channel }) ?? []);
+}
+
 /** One tool by key, for committing a confirmed write (the turn that proposed it has ended). */
 export function findTool(assistant: Assistant, channel: Channel, key: string) {
   return availableTools(assistant, channel).find((t) => t.meta.key === key) || null;

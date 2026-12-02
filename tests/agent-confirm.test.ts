@@ -321,6 +321,15 @@ describe("tool results are untrusted data", () => {
     expect(fake.outputSources.at(-1)).toContain("[tool:lookup] Booking T-77 is for 4 guests on Saturday");
   });
 
+  it("a proposed card's details reach the output check, so 'please confirm 4 guests on Saturday' isn't blocked", async () => {
+    const f = setup();
+    await propose(f);
+    const ev = fake.outputSources.at(-1)!;
+    expect(ev).toContain("[tool:book_table] Waiting for the customer to confirm: Book a table");
+    expect(ev).toContain("Guests: 4");
+    expect(ev).toMatch(/Date: .*6 Dec/);
+  });
+
   it("text quoted from a tool result is not stopped as an instruction leak", async () => {
     const owner = "Our clinic policy is that every new patient gets a free consultation with a senior dentist on their first visit to any branch in Pune";
     const f = setup({ system_prompt: owner });

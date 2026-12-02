@@ -217,6 +217,181 @@ CREATE TABLE IF NOT EXISTS owner_alerts (
   created_at INTEGER NOT NULL,
   resolved_at INTEGER
 );
+-- Phase 2: outside accounts (Google) an assistant uses. Never shared between assistants.
+CREATE TABLE IF NOT EXISTS connections (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  account_label TEXT,
+  scopes TEXT NOT NULL DEFAULT '',
+  credentials_enc TEXT,
+  status TEXT NOT NULL DEFAULT 'connected',
+  status_reason TEXT,
+  status_changed_at INTEGER NOT NULL,
+  last_check_at INTEGER,
+  last_ok_at INTEGER,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS connections_assistant ON connections(assistant_id);
+-- OAuth sign-ins in progress (single use, 10 minutes).
+CREATE TABLE IF NOT EXISTS oauth_states (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  connect_link_id TEXT,
+  verifier_enc TEXT NOT NULL,
+  return_to TEXT NOT NULL DEFAULT '',
+  expires_at INTEGER NOT NULL
+);
+-- A signed, single-use link that lets a client connect their own Google account to one assistant.
+CREATE TABLE IF NOT EXISTS connect_links (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL DEFAULT 'google',
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+-- Scheduler (docs/design/agentic-assistant.md §2.2). Times are minutes in the assistant's timezone.
+CREATE TABLE IF NOT EXISTS sched_settings (
+  assistant_id TEXT PRIMARY KEY REFERENCES assistants(id) ON DELETE CASCADE,
+  min_notice_min INTEGER NOT NULL DEFAULT 120,
+  booking_window_days INTEGER NOT NULL DEFAULT 30,
+  cancel_window_min INTEGER NOT NULL DEFAULT 240,
+  slot_step_min INTEGER NOT NULL DEFAULT 15,
+  max_active_per_customer INTEGER NOT NULL DEFAULT 2,
+  hold_ttl_min INTEGER NOT NULL DEFAULT 10,
+  include_customer_name INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'draft',
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sched_resources (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'staff',
+  calendar_source TEXT NOT NULL DEFAULT 'filewell',
+  connection_id TEXT REFERENCES connections(id) ON DELETE SET NULL,
+  calendar_id TEXT,
+  public_name TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  review_note TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sched_resources_a ON sched_resources(assistant_id);
+CREATE TABLE IF NOT EXISTS sched_services (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  aliases TEXT NOT NULL DEFAULT '[]',
+  duration_min INTEGER NOT NULL CHECK (duration_min BETWEEN 5 AND 600),
+  buffer_before_min INTEGER NOT NULL DEFAULT 0,
+  buffer_after_min INTEGER NOT NULL DEFAULT 0,
+  price_text TEXT,
+  bookable_online INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  review_note TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sched_services_a ON sched_services(assistant_id);
+CREATE TABLE IF NOT EXISTS sched_service_resources (
+  service_id TEXT NOT NULL REFERENCES sched_services(id) ON DELETE CASCADE,
+  resource_id TEXT NOT NULL REFERENCES sched_resources(id) ON DELETE CASCADE,
+  PRIMARY KEY (service_id, resource_id)
+);
+-- Weekly hours. resource_id NULL = business hours; a resource's own rows narrow them.
+CREATE TABLE IF NOT EXISTS sched_hours (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  resource_id TEXT REFERENCES sched_resources(id) ON DELETE CASCADE,
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  open_min INTEGER NOT NULL CHECK (open_min BETWEEN 0 AND 1440),
+  close_min INTEGER NOT NULL CHECK (close_min BETWEEN 0 AND 1440),
+  review_note TEXT,
+  CHECK (close_min > open_min)
+);
+CREATE INDEX IF NOT EXISTS sched_hours_a ON sched_hours(assistant_id, weekday);
+-- Closures and one-off hours (holidays, leave). Local dates.
+CREATE TABLE IF NOT EXISTS sched_exceptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  resource_id TEXT REFERENCES sched_resources(id) ON DELETE CASCADE,
+  date_from TEXT NOT NULL,
+  date_to TEXT NOT NULL,
+  open_min INTEGER,
+  close_min INTEGER,
+  note TEXT
+);
+CREATE TABLE IF NOT EXISTS sched_drafts (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  draft_json TEXT NOT NULL DEFAULT '{}',
+  evidence_summary TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'running',
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  applied_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS sched_drafts_a ON sched_drafts(assistant_id, created_at);
+-- Source of truth for bookings; Google events are a copy.
+CREATE TABLE IF NOT EXISTS bookings (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  reference TEXT NOT NULL,
+  service_id TEXT NOT NULL REFERENCES sched_services(id),
+  resource_id TEXT NOT NULL REFERENCES sched_resources(id),
+  start_at INTEGER NOT NULL,
+  end_at INTEGER NOT NULL,
+  block_start INTEGER NOT NULL,
+  block_end INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  customer_name TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'assistant',
+  conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  hold_expires_at INTEGER,
+  ext_calendar_id TEXT,
+  ext_event_id TEXT,
+  sync_status TEXT NOT NULL DEFAULT 'pending',
+  sync_error TEXT,
+  idempotency_key TEXT,
+  rescheduled_from TEXT REFERENCES bookings(id),
+  test INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  cancelled_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_ref ON bookings(assistant_id, reference);
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_idem ON bookings(assistant_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS bookings_resource_time ON bookings(resource_id, block_start) WHERE status IN ('held','confirmed');
+CREATE INDEX IF NOT EXISTS bookings_customer ON bookings(assistant_id, customer_phone, start_at);
+-- Background jobs (src/lib/jobs). One machine, one writer: the claim UPDATE can't hand a job out twice.
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  dedupe_key TEXT UNIQUE,
+  payload TEXT NOT NULL DEFAULT '{}',
+  run_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 5,
+  lease_ms INTEGER NOT NULL DEFAULT 60000,
+  locked_by TEXT,
+  locked_until INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS jobs_due ON jobs(status, run_at);
 `;
 
 export function db(): Database.Database {
@@ -322,6 +497,10 @@ function migrate(conn: Database.Database) {
   addC("verified_phone", "TEXT");
   addC("verified_via", "TEXT");
   addC("consent_at", "INTEGER");
+
+  const acols = new Set((conn.prepare("PRAGMA table_info(owner_alerts)").all() as { name: string }[]).map((c) => c.name));
+  // Alerts about a connection (calendar disconnected, sync failed).
+  if (!acols.has("connection_id")) conn.exec("ALTER TABLE owner_alerts ADD COLUMN connection_id TEXT");
 
   // Versioned steps for anything beyond adding a column.
   const version = conn.pragma("user_version", { simple: true }) as number;
@@ -501,3 +680,146 @@ export type WhatsAppChannel = {
 };
 
 export type SavedPrompt = { id: string; user_id: string; title: string; content: string; created_at: number };
+
+export type ConnectionStatus = "connected" | "needs_review" | "degraded" | "needs_reconnect" | "unreachable" | "disabled";
+
+export type Connection = {
+  id: string;
+  assistant_id: string;
+  provider: "google";
+  label: string;
+  /** The signed-in account, shown to the owner (e.g. the Google email). */
+  account_label: string | null;
+  scopes: string;
+  /** secrets.encrypt of {access_token, refresh_token, expires_at}, bound to this row. */
+  credentials_enc: string | null;
+  status: ConnectionStatus;
+  status_reason: string | null;
+  status_changed_at: number;
+  last_check_at: number | null;
+  last_ok_at: number | null;
+  consecutive_failures: number;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+};
+
+export type SchedSettings = {
+  assistant_id: string;
+  min_notice_min: number;
+  booking_window_days: number;
+  cancel_window_min: number;
+  slot_step_min: number;
+  max_active_per_customer: number;
+  hold_ttl_min: number;
+  /** 1 = put the customer's name on calendar events (off by default: data minimisation). */
+  include_customer_name: number;
+  /** Only 'active' schedulers offer booking tools. */
+  status: "draft" | "active";
+  updated_at: number;
+};
+
+export type SchedResource = {
+  id: string;
+  assistant_id: string;
+  name: string;
+  kind: "staff" | "room" | "equipment";
+  calendar_source: "google" | "filewell";
+  connection_id: string | null;
+  calendar_id: string | null;
+  /** What customers see; null = don't name this resource to customers. */
+  public_name: string | null;
+  active: number;
+  sort: number;
+  review_note: string | null;
+  created_at: number;
+};
+
+export type SchedService = {
+  id: string;
+  assistant_id: string;
+  name: string;
+  /** JSON array of other names customers use. */
+  aliases: string;
+  duration_min: number;
+  buffer_before_min: number;
+  buffer_after_min: number;
+  price_text: string | null;
+  bookable_online: number;
+  active: number;
+  sort: number;
+  review_note: string | null;
+  created_at: number;
+};
+
+export type SchedHours = {
+  id: number;
+  assistant_id: string;
+  resource_id: string | null;
+  weekday: number;
+  open_min: number;
+  close_min: number;
+  review_note: string | null;
+};
+
+export type SchedException = {
+  id: number;
+  assistant_id: string;
+  resource_id: string | null;
+  date_from: string;
+  date_to: string;
+  open_min: number | null;
+  close_min: number | null;
+  note: string | null;
+};
+
+export type BookingStatus = "held" | "confirmed" | "cancelled" | "completed" | "no_show" | "expired";
+
+export type Booking = {
+  id: string;
+  assistant_id: string;
+  reference: string;
+  service_id: string;
+  resource_id: string;
+  /** The appointment itself (UTC ms). */
+  start_at: number;
+  end_at: number;
+  /** The time it blocks, including the service's buffers (used for overlap checks). */
+  block_start: number;
+  block_end: number;
+  status: BookingStatus;
+  customer_phone: string;
+  customer_name: string;
+  note: string;
+  source: "assistant" | "owner" | "import";
+  conversation_id: string | null;
+  hold_expires_at: number | null;
+  ext_calendar_id: string | null;
+  ext_event_id: string | null;
+  sync_status: "pending" | "synced" | "failed" | "not_applicable";
+  sync_error: string | null;
+  idempotency_key: string | null;
+  rescheduled_from: string | null;
+  /** 1 = made from the dashboard playground. */
+  test: number;
+  created_at: number;
+  updated_at: number;
+  cancelled_at: number | null;
+};
+
+export type Job = {
+  id: number;
+  kind: string;
+  dedupe_key: string | null;
+  payload: string;
+  run_at: number;
+  status: "queued" | "running" | "done" | "failed" | "cancelled";
+  attempts: number;
+  max_attempts: number;
+  lease_ms: number;
+  locked_by: string | null;
+  locked_until: number | null;
+  last_error: string | null;
+  created_at: number;
+  updated_at: number;
+};

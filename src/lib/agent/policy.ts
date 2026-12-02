@@ -1,5 +1,6 @@
 import "server-only";
 import { dynamicTool } from "ai";
+import { db } from "@/lib/db";
 import { audit, callsInConversation } from "./audit";
 import { propose } from "./confirm";
 import { TurnBlocked, type ToolContext, type ToolEventStatus, type ToolFailure, type ToolMeta, type ToolOutcome, type ToolProvider, type TurnState } from "./types";
@@ -73,6 +74,13 @@ function withTimeout<T>(p: Promise<T>, ms: number, signal: AbortSignal): Promise
   });
 }
 
+function verifiedIdentity(conversationId: string): ToolContext["identity"] {
+  const row = db().prepare("SELECT verified_phone, verified_via FROM conversations WHERE id = ?").get(conversationId) as
+    | { verified_phone: string | null; verified_via: string | null }
+    | undefined;
+  return row?.verified_phone ? { phone: row.verified_phone, via: (row.verified_via || "whatsapp") as "whatsapp" | "otp" | "booking_ref" } : null;
+}
+
 /** Input shape the model sees: identity-bound fields are removed. */
 export function modelSchema(meta: ToolMeta) {
   const bound = meta.identityBindings?.map((b) => b.field) || [];
@@ -128,7 +136,8 @@ export async function runTool(
   if (callsInConversation(ctx.conversation.id, meta.key) >= meta.maxCallsPerConversation || callsInConversation(ctx.conversation.id) >= MAX_CALLS_PER_CONVERSATION)
     return fail({ ok: false, code: "rate_limited", message: "This action has been used too many times in this conversation. Offer to connect the customer with the team." }, "rate_limited", "rate_limited", input);
 
-  // 4. Identity.
+  // 4. Identity. A tool earlier in this turn may have verified the customer (verify_booking), so look again.
+  if (!ctx.identity) ctx = { ...ctx, identity: verifiedIdentity(ctx.conversation.id) };
   if (meta.needsIdentity === "customer" && !ctx.identity) {
     turn.emit({ type: "identity_request", method: "booking_ref", reason: meta.title });
     return fail({ ok: false, code: "identity_required", message: "The customer's identity must be verified first. Ask them to verify before trying again." }, "denied", "denied", input);
@@ -141,6 +150,10 @@ export async function runTool(
     const prepared = await provider.prepare(meta, input, ctx);
     if ("ok" in prepared && prepared.ok === false) return fail(prepared, "error", "error", input);
     const card = await propose({ meta, provider, input, prepared: prepared as Exclude<typeof prepared, ToolFailure>, ctx, turn, modelCallId });
+    // The card's details back up a reply that repeats them ("I've held 5 pm with Priya, please confirm").
+    const details = [card.title, ...card.fields.map((f) => `${f.label}: ${f.value}`), card.note].filter(Boolean).join("; ");
+    turn.evidence.push(`[tool:${meta.name}] Waiting for the customer to confirm: ${String(sanitize(details))}`);
+    turn.onEvidence?.();
     finish("needs_confirmation", card.title);
     return { status: "needs_confirmation", confirmation_id: card.id, summary: card.title };
   }

@@ -2,6 +2,8 @@
 # app name with --app, so the name below is only a default for manual `fly deploy`.
 app = "filewell"
 primary_region = "bom"  # Mumbai — closest to Indian users
+# Give the background job runner time to finish running jobs on deploy (it stops claiming on SIGTERM).
+kill_timeout = 30
 
 [build]
 
