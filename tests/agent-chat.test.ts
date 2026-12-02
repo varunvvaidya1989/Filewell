@@ -243,3 +243,39 @@ describe("guardrails around tools", () => {
     expect(r.events.find((e) => e.type === "guard")).toMatchObject({ verdict: "reveals_instructions" });
   });
 });
+
+describe("robustness", () => {
+  it("a visitor closing the chat mid-turn doesn't break the next turn", async () => {
+    const f = setup();
+    fake.steps = [{ tools: [{ name: "search_knowledge", input: { query: "price list" } }] }, { text: "Here are our prices, in some detail." }];
+    const assistant = db().prepare("SELECT * FROM assistants WHERE id = ?").get(f.assistantId) as Parameters<typeof runChatTurn>[0]["assistant"];
+    const conversation = db().prepare("SELECT * FROM conversations WHERE id = ?").get(f.widgetConv) as Parameters<typeof runChatTurn>[0]["conversation"];
+    const owner = db().prepare("SELECT * FROM users WHERE id = ?").get(f.owner.id) as Parameters<typeof runChatTurn>[0]["owner"];
+    const reader = runChatTurn({ assistant, owner, conversation, userText: "prices?" }).getReader();
+    await reader.read(); // the meta event
+    await reader.cancel();
+    await new Promise((r) => setTimeout(r, 50));
+    fake.steps = [{ text: "Hello again!" }];
+    const r = await turn(f, "hi");
+    expect(r.shown).toBe("Hello again!");
+    expect(r.types).not.toContain("error");
+  });
+
+  it("earlier turns with tools don't confuse the history of later turns", async () => {
+    const f = setup();
+    fake.steps = [{ tools: [{ name: "capture_lead", input: { name: "Asha", phone: "9876543210", interest: "Whitening" } }] }, { text: "Saved, Asha!" }];
+    await turn(f, "I'm Asha, 9876543210, interested in whitening");
+    fake.steps = [{ text: "You're welcome." }];
+    await turn(f, "thanks");
+    const p = promptText(fake.calls.at(-1)!);
+    expect(p).toContain("Saved, Asha!");
+    expect(p).toContain("I'm Asha, 9876543210");
+  });
+
+  it("two messages at once in the same conversation both get answers", async () => {
+    const f = setup();
+    fake.steps = [{ text: "One." }, { text: "Two." }];
+    const [a, b] = await Promise.all([turn(f, "first"), turn(f, "second")]);
+    expect([a.shown, b.shown].sort()).toEqual(["One.", "Two."]);
+  });
+});

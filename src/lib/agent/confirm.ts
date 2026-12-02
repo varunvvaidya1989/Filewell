@@ -141,7 +141,9 @@ export type Resolution =
   | { kind: "declined"; card: ConfirmCard }
   | { kind: "expired"; card: ConfirmCard }
   /** The customer said something else; the proposal stays open. */
-  | { kind: "open"; card: ConfirmCard };
+  | { kind: "open"; card: ConfirmCard }
+  /** Confirmed and still running in another turn (a slow provider). */
+  | { kind: "in_progress"; card: ConfirmCard };
 
 /**
  * Applies the customer's answer to the conversation's live proposal, if there is one.
@@ -162,6 +164,9 @@ export async function resolvePending(o: {
   const row = o.button ? getPending(o.button.id, o.conversation.id) : livePending(o.conversation.id);
   if (!row) return { kind: "none" };
   const card = parse<ConfirmCard>(row.card_json)!;
+
+  // Another turn is running this write right now (a double tap): wait for it and report its outcome.
+  if (row.status === "committing") return settled(await waitForCommit(row.id, row.conversation_id), card);
 
   // A second tap on an already-decided card gets the same answer, without running anything again.
   if (row.status === "committed") return { kind: "committed", card, outcome: parse(row.result_json)! };
@@ -185,13 +190,30 @@ export async function resolvePending(o: {
   return commit(row, card, o.button ? "button" : "text", o.lookup, o.ctx);
 }
 
+/** Waits (up to the commit timeout) while another turn is committing this confirmation. */
+async function waitForCommit(id: string, conversationId: string, maxMs = 35_000): Promise<PendingRow> {
+  const until = Date.now() + maxMs;
+  let row = getPending(id, conversationId)!;
+  while (row.status === "committing" && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 50));
+    row = getPending(id, conversationId)!;
+  }
+  return row;
+}
+
+/** What a decided confirmation means for the customer's latest message. */
+function settled(row: PendingRow, card: ConfirmCard): Resolution {
+  if (row.status === "committed") return { kind: "committed", card, outcome: parse(row.result_json)! };
+  if (row.status === "failed") return { kind: "failed", card, message: parse<{ message: string }>(row.result_json)?.message || "" };
+  // Still committing after the wait (very slow provider): don't claim it failed or expired.
+  if (row.status === "committing") return { kind: "in_progress", card };
+  return { kind: "expired", card };
+}
+
 async function commit(row: PendingRow, card: ConfirmCard, via: string, lookup: ToolLookup, baseCtx: Omit<ToolContext, "signal" | "idempotencyKey">): Promise<Resolution> {
   const conn = db();
   const won = conn.prepare("UPDATE pending_confirmations SET status = 'committing', decided_at = ?, decided_via = ? WHERE id = ? AND status = 'pending'").run(now(), via, row.id).changes;
-  if (!won) {
-    const latest = getPending(row.id, row.conversation_id)!;
-    return latest.status === "committed" ? { kind: "committed", card, outcome: parse(latest.result_json)! } : { kind: "expired", card };
-  }
+  if (!won) return settled(await waitForCommit(row.id, row.conversation_id), card);
   const tool = lookup(row.tool_key);
   const ctx: ToolContext = { ...baseCtx, idempotencyKey: row.id, signal: AbortSignal.timeout(30_000) };
   let outcome: ToolOutcome;

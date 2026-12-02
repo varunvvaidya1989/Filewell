@@ -339,3 +339,36 @@ describe("tool results are untrusted data", () => {
     expect(promptText(fake.calls[1])).toContain("took too long");
   });
 });
+
+describe("concurrency and isolation", () => {
+  it("two taps at the same moment commit once", async () => {
+    const f = setup();
+    const { card } = await propose(f);
+    fake.steps.push({ text: "Booked." }, { text: "Booked." });
+    const tap = () => turn(f, "Confirm", { confirm: { id: card.id, decision: "yes" } });
+    const [a, b] = await Promise.all([tap(), tap()]);
+    expect(fake.commits).toHaveLength(1);
+    // Both taps report the booking as done.
+    for (const r of [a, b]) expect(r.events).toContainEqual({ type: "confirm_resolved", id: card.id, status: "committed" });
+  });
+
+  it("a card id from another conversation does nothing", async () => {
+    const f = setup();
+    const { card } = await propose(f);
+    const other = setup();
+    fake.steps.push({ text: "Hello." });
+    const r = await turn(other, "Confirm", { confirm: { id: card.id, decision: "yes" } });
+    expect(fake.commits).toHaveLength(0);
+    expect(r.types).not.toContain("confirm_resolved");
+    expect(pending(f)[0].status).toBe("pending");
+  });
+
+  it("a proposal from another assistant's conversation can't be confirmed by typing yes elsewhere", async () => {
+    const f = setup();
+    await propose(f);
+    const other = setup();
+    fake.steps.push({ text: "Yes to what?" });
+    await turn(other, "yes");
+    expect(fake.commits).toHaveLength(0);
+  });
+});

@@ -36,6 +36,8 @@ export function turnContext(o: {
   else if (r.kind === "failed") lines.push(`The customer confirmed "${r.card.title}" but it failed: ${r.message}. Apologise and offer a callback or the team.`);
   else if (r.kind === "declined") lines.push(`The customer declined "${r.card.title}", so nothing was done. Ask what they'd like to change.`);
   else if (r.kind === "expired") lines.push(`The earlier proposal "${r.card.title}" expired before it was confirmed, so nothing was done. Check again before proposing it.`);
+  else if (r.kind === "in_progress")
+    lines.push(`The customer confirmed "${r.card.title}" and it is still being processed. Tell them it's in progress and that they'll get the confirmation shortly; don't say it's done or failed.`);
   else if (r.kind === "open")
     lines.push(`"${r.card.title}" is waiting for the customer's confirmation. If they changed a detail, propose it again with the change; otherwise remind them to confirm.`);
   return `<turn_context>\n${lines.join("\n")}\n</turn_context>`;
