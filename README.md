@@ -54,7 +54,7 @@ Limits are read from `src/lib/plans.ts`. The amount actually charged is the amou
 
 - **Next.js 16** (App Router, route handlers), **React 19**, **Tailwind CSS 4**
 - **SQLite** via `better-sqlite3`. One file, no database server, created and migrated automatically on first run
-- **Vercel AI Gateway** via the AI SDK (`ai`). Default model is `anthropic/claude-opus-5.5` (switch to any gateway model with `AI_GATEWAY_MODEL`), streamed, with prompt caching and optional gateway model fallbacks
+- **Vercel AI Gateway** via the AI SDK (`ai`). Default model is `anthropic/claude-sonnet-5.5` (switch to any gateway model with `AI_GATEWAY_MODEL`), streamed, with prompt caching and optional gateway model fallbacks
 - **Embeddings** are pluggable:
   - With `AI_GATEWAY_API_KEY` set, Filewell uses dense embeddings through Vercel AI Gateway (default `google/gemini-embedding-001`, change with `AI_GATEWAY_EMBEDDING_MODEL`). Gemini is the default because it matches questions asked in Hindi, Tamil, Marathi, Bengali or Telugu to English documents; in testing, OpenAI's models missed most of them.
   - Without it, Filewell uses a built-in local lexical embedding. It needs no key and works offline, and is good enough for small knowledge bases.
@@ -107,7 +107,7 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 | `AUTH_SECRET` | **prod** | Long random string used to sign session cookies and encrypt stored WhatsApp credentials. Generate one with `openssl rand -base64 32`. Changing it logs everyone out and means WhatsApp tokens must be re-entered. Dev falls back to an insecure default |
 | `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://filewell.example.com`. Used in embed snippets |
 | `AI_GATEWAY_API_KEY` | for real AI | From https://vercel.com/ai-gateway. Without it, the app runs in demo mode |
-| `AI_GATEWAY_MODEL` | no | Defaults to `anthropic/claude-opus-5.5` |
+| `AI_GATEWAY_MODEL` | no | Defaults to `anthropic/claude-sonnet-5.5` (the pilot ceiling; use `anthropic/claude-haiku-5.5` to cut costs further) |
 | `AI_GATEWAY_FALLBACK_MODELS` | no | Comma-separated models the gateway falls back to |
 | `AI_EFFORT` | no | Reasoning effort: `low` / `medium` (default) / `high` / `xhigh` / `max` |
 | `AI_GATEWAY_GUARD_MODEL` | no | Small, fast model for the guardrail checks. Defaults to `google/gemini-3.5-flash-lite`, with `anthropic/claude-haiku-5.5` as automatic backup |

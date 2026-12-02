@@ -4,7 +4,7 @@ import { streamText, type ModelMessage } from "ai";
 // Vercel AI Gateway: the AI SDK reads AI_GATEWAY_API_KEY from the environment and routes
 // "provider/model" strings through the gateway (https://vercel.com/ai-gateway).
 export const llmConfigured = () => Boolean(process.env.AI_GATEWAY_API_KEY);
-export const MODEL = () => process.env.AI_GATEWAY_MODEL || "anthropic/claude-opus-5.5";
+export const MODEL = () => process.env.AI_GATEWAY_MODEL || "anthropic/claude-sonnet-5.5";
 
 /** Optional comma-separated fallback models the gateway tries if the primary model fails. */
 const fallbackModels = () =>
