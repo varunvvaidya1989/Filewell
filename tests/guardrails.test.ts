@@ -60,6 +60,20 @@ describe("instructionLeakDetector", () => {
     expect(leaks("A root canal on a molar costs ₹7,500 – ₹9,500 [1].")).toBe(false);
   });
 
+  it("ignores wording that is also in the knowledge base, even when the business copied it into its instructions", () => {
+    const about = "SportStage is one app to start, score and share matches across six sports: cricket, badminton, tennis, padel, table tennis and pickleball.";
+    const reply = `Hi! ${about} Our tagline is "Every sport. One stage." [1]`;
+    const role = `Your name is Sporty, the sport assistant for SportStage. ${about}`;
+    const ownerPrompt = `Help customers with SportStage. ${about} Always be upbeat and keep answers short for people reading on their phones.`;
+    // Without the knowledge passages this looks like a leak...
+    expect(instructionLeakDetector([RAG_INSTRUCTIONS, role], ownerPrompt)(reply)).toBe(true);
+    // ...but the same words are in the passages found for this question, so it's an answer.
+    const check = instructionLeakDetector([RAG_INSTRUCTIONS, role], ownerPrompt, `About SportStage\n\n${about} Its tagline is "Every sport. One stage."`);
+    expect(check(reply)).toBe(false);
+    // Instructions that aren't in the knowledge base are still caught.
+    expect(check(`Sure: ${RAG_INSTRUCTIONS.split("\n")[1]}`)).toBe(true);
+  });
+
   it("ignores punctuation and case differences", () => {
     const quoted = RAG_INSTRUCTIONS.split("\n")[1].toUpperCase().replace(/ /g, "  ");
     expect(leaks(quoted)).toBe(true);
