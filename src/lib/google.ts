@@ -141,3 +141,62 @@ export function emailFromIdToken(idToken: string | undefined): string | null {
     return null;
   }
 }
+
+/*
+ * Sign in with Google (agency accounts). A separate grant from the assistant connections above:
+ * only `openid email profile`, no offline access, so Google needs no app review for it.
+ * Register `${APP_URL}/api/auth/google/callback` as a second redirect URI on the same OAuth client.
+ */
+
+export const LOGIN_SCOPES = ["openid", "email", "profile"];
+export const loginRedirectUri = () => `${(process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "")}/api/auth/google/callback`;
+
+export function googleLoginUrl(state: string, challenge: string, nonce: string): string {
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.search = new URLSearchParams({
+    client_id: process.env.GOOGLE_CLIENT_ID || "",
+    redirect_uri: loginRedirectUri(),
+    response_type: "code",
+    scope: LOGIN_SCOPES.join(" "),
+    prompt: "select_account",
+    state,
+    nonce,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+  }).toString();
+  return u.toString();
+}
+
+export const exchangeLoginCode = (code: string, verifier: string) =>
+  tokenRequest({ grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: loginRedirectUri() });
+
+export type GoogleIdentity = { sub: string; email: string; emailVerified: boolean; name: string };
+
+/**
+ * Reads and checks the id_token from a sign-in. It came straight from Google's token endpoint over
+ * TLS in exchange for our client secret, so (per OpenID Connect) its signature needn't be checked,
+ * but the claims are: issuer, audience, expiry and the nonce we sent.
+ */
+export function identityFromIdToken(idToken: string | undefined, nonce: string, nowMs = Date.now()): GoogleIdentity {
+  const bad = (why: string) => new GoogleAuthError("bad_id_token", why);
+  if (!idToken) throw bad("Google didn't return an identity.");
+  let c: Record<string, unknown>;
+  try {
+    c = JSON.parse(Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString("utf8"));
+  } catch {
+    throw bad("Google's identity couldn't be read.");
+  }
+  if (c.iss !== "https://accounts.google.com" && c.iss !== "accounts.google.com") throw bad("The identity isn't from Google.");
+  const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
+  if (!process.env.GOOGLE_CLIENT_ID || !aud.includes(process.env.GOOGLE_CLIENT_ID)) throw bad("The identity is for a different app.");
+  if (typeof c.exp !== "number" || c.exp * 1000 < nowMs - 60_000) throw bad("The identity has expired.");
+  if (typeof c.nonce !== "string" || c.nonce !== nonce) throw bad("The identity doesn't match this sign-in.");
+  if (typeof c.sub !== "string" || !c.sub || c.sub.length > 255) throw bad("The identity has no account id.");
+  if (typeof c.email !== "string" || !c.email.includes("@") || c.email.length > 200) throw bad("Google didn't share an email address.");
+  return {
+    sub: c.sub,
+    email: c.email.toLowerCase(),
+    emailVerified: c.email_verified === true || c.email_verified === "true",
+    name: typeof c.name === "string" ? c.name.slice(0, 100) : "",
+  };
+}

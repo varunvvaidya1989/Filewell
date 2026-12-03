@@ -7,7 +7,7 @@ const schema = z.object({ email: z.string().trim().email("Enter a valid email"),
 export const POST = route(async (req) => {
   const body = schema.parse(await req.json());
   const user = await verifyLogin(body.email, body.password);
-  if (!user) throw new HttpError(401, "Incorrect email or password");
+  if (!user) throw new HttpError(401, "Incorrect email or password. If you signed up with Google, use Continue with Google.");
   await startSession(user.id);
   return json({ ok: true });
 });

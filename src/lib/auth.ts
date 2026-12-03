@@ -18,7 +18,7 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-const adminEmails = () =>
+export const adminEmails = () =>
   (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
 export async function hashPassword(pw: string) {
@@ -44,12 +44,17 @@ export async function createUser(email: string, password: string, name: string):
 
 export async function verifyLogin(email: string, password: string): Promise<User | null> {
   const user = findUserByEmail(email);
-  if (!user) {
+  // No account, or one made with Google that has no password: same work, same answer.
+  if (!user || !user.password_hash) {
     await bcrypt.compare(password, "$2a$11$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv");
     return null;
   }
   if (!(await bcrypt.compare(password, user.password_hash))) return null;
-  // Promote to admin if listed in ADMIN_EMAILS.
+  return promoteIfAdmin(user);
+}
+
+/** Promotes the user to admin if listed in ADMIN_EMAILS (checked at every sign-in). */
+export function promoteIfAdmin(user: User): User {
   if (user.role !== "admin" && adminEmails().includes(user.email)) {
     db().prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(user.id);
     user.role = "admin";
