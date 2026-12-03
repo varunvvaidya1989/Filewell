@@ -39,7 +39,7 @@ describe("extraction in code", () => {
     expect(titleKey("Haircut - Rahul")).toBe("haircut");
     expect(titleKey("Consultation (new) 98765")).toBe("consultation");
     expect(titleKey("Cleaning | Asha")).toBe("cleaning");
-    expect(titleKey("Haircut · Filewell K7Q-4M2")).toBe("haircut");
+    expect(titleKey("Haircut · HelpHai K7Q-4M2")).toBe("haircut");
   });
 
   it("finds recurring services with median length, and weekday hours", () => {

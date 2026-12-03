@@ -8,10 +8,10 @@ import { fail, type Preset } from "./preset";
 /**
  * Shopify Storefront preset (Phase 4). Every Shopify store serves public MCP servers with no sign-in:
  *  - /api/ucp/mcp (Universal Commerce Protocol): catalog search and product lookup (also carts and
- *    checkout, which Filewell does not use);
+ *    checkout, which HelpHai does not use);
  *  - /api/mcp: the store's policies and FAQs.
- * The model never sees Shopify's tools. It gets four Filewell tools with fixed descriptions and small
- * schemas; Filewell code calls Shopify with inputs it builds, and trims the (large) results. All four
+ * The model never sees Shopify's tools. It gets four HelpHai tools with fixed descriptions and small
+ * schemas; HelpHai code calls Shopify with inputs it builds, and trims the (large) results. All four
  * are reads: a checkout link is a Shopify cart permalink built in code, and the customer pays on the
  * store's own checkout page. Nothing that can take a payment (complete_checkout) is ever called.
  */
@@ -20,7 +20,7 @@ export const PRESET = "shopify_storefront";
 export const UCP_PATH = "/api/ucp/mcp";
 export const LEGACY_PATH = "/api/mcp";
 
-/** Tools Filewell calls. search_catalog and get_product are required; policies is used if the store has it. */
+/** Tools HelpHai calls. search_catalog and get_product are required; policies is used if the store has it. */
 export const REQUIRED: ToolRef[] = [
   { endpoint: UCP_PATH, tool: "search_catalog" },
   { endpoint: UCP_PATH, tool: "get_product" },
@@ -238,7 +238,7 @@ export const TOOLS: { name: ToolName; title: string; description: string; uses: 
 
 export type Outcome = { data: unknown; text: string };
 
-/** Runs one Filewell tool against the store. Throws McpError for Shopify problems. */
+/** Runs one HelpHai tool against the store. Throws McpError for Shopify problems. */
 export async function run(name: ToolName, input: Record<string, unknown>, cfg: ShopifyConfig, signal?: AbortSignal): Promise<Outcome> {
   const ucp = endpointUrl(cfg.shop, UCP_PATH);
   const opts = { timeoutMs: 12_000, maxBytes: 3_000_000, signal };
@@ -307,7 +307,7 @@ export async function run(name: ToolName, input: Record<string, unknown>, cfg: S
 
 /**
  * What the owner is connecting: checks the address really is a Shopify storefront, lists the tools
- * Filewell needs, and runs one search (which also proves the agent profile is accepted).
+ * HelpHai needs, and runs one search (which also proves the agent profile is accepted).
  */
 export async function inspectStore(shop: string, country: string): Promise<{ tools: Record<string, McpTool[]>; currency: string | null; serverName: string }> {
   const ucp = endpointUrl(shop, UCP_PATH);
@@ -350,7 +350,7 @@ function setupError(e: unknown): ShopifySetupError {
   if (e.kind === "network") return new ShopifySetupError(`Couldn't reach that store (${e.message}). Check the address.`);
   if (e.kind === "http" && (e.status === 404 || e.status === 405)) return new ShopifySetupError("That address doesn't look like a Shopify store. Enter your store's web address, for example yourstore.myshopify.com.");
   if (e.kind === "rpc" && (e.data as { code?: string } | undefined)?.code?.includes("profile"))
-    return new ShopifySetupError("The store couldn't read Filewell's agent profile. Check APP_URL is this server's public https address.");
+    return new ShopifySetupError("The store couldn't read HelpHai's agent profile. Check APP_URL is this server's public https address.");
   return new ShopifySetupError(`The store's Shopify server answered with an error (${e.message}).`);
 }
 

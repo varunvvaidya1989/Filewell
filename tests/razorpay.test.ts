@@ -116,7 +116,7 @@ describe("Razorpay preset", () => {
     expect(creates()).toHaveLength(0);
   });
 
-  it("a confirmed link: paise, INR, Filewell's reference, the verified number, no Razorpay SMS", async () => {
+  it("a confirmed link: paise, INR, HelpHai's reference, the verified number, no Razorpay SMS", async () => {
     const r = await makeLink("cfm_a1");
     expect(r).toMatchObject({ ok: true, data: { url: "https://rzp.io/rzp/x1", amount: "₹1,299.50" } });
     const a = creates()[0].args;
@@ -163,7 +163,7 @@ describe("Razorpay preset", () => {
     rzp.keys.rzp_test_abcdef123 = "rotated-secret";
     expect((await makeLink("cfm_k1")).ok).toBe(false);
     expect(conn(f.assistantId).status).toBe("needs_reconnect");
-    expect(openAlerts(f.assistantId).some((a) => /refused Filewell's key/.test(a.message))).toBe(true);
+    expect(openAlerts(f.assistantId).some((a) => /refused HelpHai's key/.test(a.message))).toBe(true);
     expect(tools(f.assistantId)).toEqual({});
     await expect(recheckRazorpay(f.assistantId)).rejects.toThrow(/didn't accept/);
     await connectRazorpay(f.assistantId, f.owner.id, { key_id: "rzp_test_abcdef123", key_secret: "rotated-secret" });

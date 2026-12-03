@@ -7,7 +7,7 @@ import { startWaiting } from "@/lib/handoff";
 import type { ToolMeta, ToolOutcome, ToolProvider } from "../types";
 
 /**
- * Generic tools every agentic assistant gets. None of them changes anything outside Filewell, so
+ * Generic tools every agentic assistant gets. None of them changes anything outside HelpHai, so
  * none needs a confirmation (docs/design/agentic-assistant.md §9, decision 3).
  */
 

@@ -11,11 +11,11 @@ import { normalizePhone } from "../scheduler/store";
  * tool input schemas built from them. Pure logic plus the mapping's own status; no network here.
  *
  * Column access (§6.3):
- *  - hidden: never leaves Filewell (dropped before a result is made, not left for the model to ignore);
+ *  - hidden: never leaves HelpHai (dropped before a result is made, not left for the model to ignore);
  *  - ro: read only; its text is the business's, so it can back up a reply and the leak check;
  *  - rw: the assistant may write it when add/update is on; a customer may have written it, so its text
  *    is evidence for the output check only.
- * The phone (identity) and ref columns are filled by Filewell, never by the model.
+ * The phone (identity) and ref columns are filled by HelpHai, never by the model.
  */
 
 /** Longest cell text handed to the model. */

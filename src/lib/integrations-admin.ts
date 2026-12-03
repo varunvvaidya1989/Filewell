@@ -117,7 +117,7 @@ export const shopifyInput = z.object({
 
 /**
  * Connects (or reconnects) the assistant's Shopify store: checks it's a Shopify storefront, runs a test
- * search, and approves the tools Filewell calls as they are now. One store per assistant.
+ * search, and approves the tools HelpHai calls as they are now. One store per assistant.
  */
 export async function connectShopify(assistantId: string, userId: string, input: z.infer<typeof shopifyInput>) {
   const shop = shopify.normalizeShop(input.shop);

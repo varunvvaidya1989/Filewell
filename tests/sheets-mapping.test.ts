@@ -49,13 +49,13 @@ describe("tool schemas", () => {
     // Update finds the row by its id; the id itself can't be changed.
     expect(props(t.update_order.input)).toEqual(["delivery_address", "item", "key"]);
     expect(props(t.find_order.input)).toEqual(["key", "query"]);
-    expect(JSON.stringify(z.toJSONSchema(t.add_order.input))).not.toMatch(/Internal note|Filewell ref/);
+    expect(JSON.stringify(z.toJSONSchema(t.add_order.input))).not.toMatch(/Internal note|HelpHai ref/);
   });
 
   it("describes the visible columns (read-only and fill-in) but never hidden ones", () => {
     const d = sheetTools(f.assistantId).find_order.description;
     for (const field of ["order_id", "customer", "item", "status", "delivery_address"]) expect(d).toContain(field);
-    expect(d).not.toMatch(/internal|Filewell ref|Phone/);
+    expect(d).not.toMatch(/internal|HelpHai ref|Phone/);
   });
 
   it("changes need confirmation and the right identity", () => {
@@ -81,7 +81,7 @@ describe("hidden columns", () => {
     expect(r.ok).toBe(true);
     const out = JSON.stringify(r);
     expect(out).toContain("Ready for pickup");
-    expect(out).not.toMatch(/VIP|discount|Filewell ref|98765/);
+    expect(out).not.toMatch(/VIP|discount|HelpHai ref|98765/);
     // A query for hidden text finds nothing.
     const q = await sheetsProvider.execute(t.find_order, { query: "VIP discount" }, ctx());
     expect(q).toMatchObject({ ok: true, data: { count: 0 } });

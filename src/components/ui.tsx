@@ -1,5 +1,8 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { markDataUri } from "@/lib/brand-mark";
+
+const LOGO_MARK = markDataUri(26);
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -59,13 +62,13 @@ export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight text-slate-900", className)}>
-      <span aria-hidden className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-purple-500">
-        <svg width="18" height="18" viewBox="0 0 32 32">
-          <path d="M9 7h13M9 7v17M9 15.5h9" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" fill="none" />
-          <circle cx="23" cy="23" r="3" fill="#fff" />
-        </svg>
+      {/* An <img> of the shared mark: its gradient ids can't clash with others on the page. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={LOGO_MARK} width={26} height={26} alt="" aria-hidden className="shrink-0" />
+      {/* The wordmark mixes scripts: "Help" in Latin, "है" in Devanagari. Screen readers hear "HelpHai". */}
+      <span aria-label="HelpHai">
+        Help <span lang="hi">है</span>
       </span>
-      Filewell
     </span>
   );
 }

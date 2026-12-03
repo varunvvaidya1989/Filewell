@@ -221,7 +221,7 @@ export function SchedulerSetup({ assistantId, initial, canBook, googleReady }: {
           </h2>
           <p className="text-sm text-slate-500 mt-0.5 max-w-2xl">
             The assistant finds free times from your hours and calendars, and books, moves or cancels appointments. Customers always confirm on a card
-            first. Free times are worked out by Filewell, never guessed by the AI.
+            first. Free times are worked out by HelpHai, never guessed by the AI.
           </p>
           {!canBook && <p className="text-sm text-amber-700 mt-1">Booking needs the Growth or Agency plan, and Actions turned on in Persona &amp; brand.</p>}
         </div>
@@ -261,7 +261,7 @@ export function SchedulerSetup({ assistantId, initial, canBook, googleReady }: {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h3 className="font-semibold">Google Calendar</h3>
-            <p className="text-sm text-slate-500">Optional. Without it, Filewell keeps the calendar and you see bookings on the Bookings tab.</p>
+            <p className="text-sm text-slate-500">Optional. Without it, HelpHai keeps the calendar and you see bookings on the Bookings tab.</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             {googleReady ? (
@@ -319,7 +319,7 @@ export function SchedulerSetup({ assistantId, initial, canBook, googleReady }: {
             <Sparkles size={16} aria-hidden /> Draft my setup
           </h3>
           <p className="text-sm text-slate-500">
-            Filewell reads your playbook, your knowledge base and the last 8 weeks of the calendars you pick (times and titles only), and suggests services,
+            HelpHai reads your playbook, your knowledge base and the last 8 weeks of the calendars you pick (times and titles only), and suggests services,
             hours and rules. Anything it isn&apos;t sure of is marked &ldquo;please check&rdquo;. Nothing changes until you apply it.
           </p>
         </div>
@@ -401,7 +401,7 @@ export function SchedulerSetup({ assistantId, initial, canBook, googleReady }: {
                           })
                         }
                       >
-                        <option value="filewell">Filewell calendar (no Google)</option>
+                        <option value="filewell">HelpHai calendar (no Google)</option>
                         {r.calendar_source === "google" && !allCalendars.some(({ cal, connection }) => cal.id === r.calendar_id && connection.id === r.connection_id) && (
                           <option value={`${r.connection_id}|${r.calendar_id}`}>{r.calendar_id}</option>
                         )}

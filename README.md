@@ -1,8 +1,8 @@
-# Filewell
+# HelpHai
 
 **White-label AI assistants for agencies.** Give every client a branded AI assistant trained on their own documents, embed it on their website with one script tag, watch every conversation, and charge for it.
 
-Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, any LLM via Vercel AI Gateway for chat, and Razorpay for subscription billing in Indian Rupees.
+HelpHai is a lean, self-hostable MVP: one Next.js app, one SQLite file, any LLM via Vercel AI Gateway for chat, and Razorpay for subscription billing in Indian Rupees.
 
 ---
 
@@ -18,7 +18,7 @@ Filewell is a lean, self-hostable MVP: one Next.js app, one SQLite file, any LLM
 | **Widget** | A `<script>` chat bubble, an inline `<iframe>`, or a hosted share link. Each one carries the client's name, logo and colour. You can rotate its public key or switch it off |
 | **Installable app and share kit** | Every assistant's share link is also an installable app: its own name, icon (the character on the brand colour), theme colour and offline screen. Visitors tap **Install** in the chat header (Android, desktop Chrome/Edge) or follow the **Share → Add to Home Screen** hint (iPhone); no app store needed. **Embed & share → App and share kit** has the QR code (PNG, or SVG for printing), a printable poster in any of the 9 languages, and ready-made share messages for WhatsApp, SMS and email. Rotating the public key breaks installed apps and printed QR codes. Files under `src/app/widget/[key]/` (manifest, app-icon, sw.js, qr, poster) and `src/lib/app-install.ts` |
 | **Chat history and About screen** | The share-link app and website chat have **Chat**, **History** and **About** tabs. History lists the visitor's earlier chats on that device (newest first, up to 50), and any of them can be reopened and continued; **New chat** starts a fresh one. Chats are tied to a random ID stored on the visitor's device, so only that device can list them. About shows the business details entered under **Knowledge → Business details** (description, phone, email, website, address, Google Maps link, opening hours), with one-tap Call, WhatsApp, Directions, Website and Email buttons, and only appears once something is filled in. The assistant is also given these details, so it answers "what's your number?" or "where are you?" correctly and doesn't make up contact details. Clients with **Edit knowledge** can keep them up to date. Logic in `src/lib/business.ts` |
-| **White-label** | The Agency plan removes the "Powered by Filewell" line |
+| **White-label** | The Agency plan removes the "Powered by HelpHai" line |
 | **WhatsApp channel** | Connect a client's WhatsApp Business number (Meta WhatsApp Cloud API) so their character answers WhatsApp messages from the same knowledge base. Each assistant gets its own webhook, credentials are stored encrypted, and WhatsApp chats appear in the inbox. Growth and Agency plans |
 | **WhatsApp hand-off** | A person from the business can take over any WhatsApp chat. When a customer asks for a person ("talk to someone from your team", "kisi insaan se baat karni hai", or the same in any supported language), they get an acknowledgement in their language, the AI pauses for that chat, and it's flagged **Needs reply** in the inbox (with a count on the Inbox tab). In the inbox, **Take over** / **Hand back to AI** and a reply box send messages on WhatsApp; the chat updates live. Replies are only allowed within WhatsApp's 24-hour customer-service window. If nobody from the business replies for 2 hours, the AI answers the customer's next message. The AI sees the team's replies when it takes over again, and they don't count towards the plan. Agencies can let clients reply with the **Reply on WhatsApp** permission. Logic in `src/lib/handoff.ts` |
 | **Analytics** | Account dashboard (`/app/analytics`) for the last 7, 30 or 90 days, for all assistants or one. Shows conversations, customer questions, people helped, the share of replies answered from the knowledge base, and after-hours questions (outside Mon–Sat 9am–6pm IST), each compared with the previous period. Also includes questions per day by channel (with a table view), a busiest-hours heatmap, a per-assistant table, and a knowledge-gaps list of recent questions answered without any source. Playground tests are excluded and times are in IST |
@@ -44,7 +44,7 @@ Prices are in Indian Rupees and exclude 18% GST. Yearly billing costs 10 months'
 | AI messages / month | 100 | 1,500 | 6,000 |
 | Knowledge sources | 10 | 100 | 500 |
 | WhatsApp channel | — | ✓ | ✓ |
-| Remove Filewell branding | — | — | ✓ |
+| Remove HelpHai branding | — | — | ✓ |
 
 Limits are read from `src/lib/plans.ts`. The amount actually charged is the amount of the Razorpay plan, so if you change a price, also create a new Razorpay plan (see below) and update the `RAZORPAY_PLAN_*` variable.
 
@@ -56,8 +56,8 @@ Limits are read from `src/lib/plans.ts`. The amount actually charged is the amou
 - **SQLite** via `better-sqlite3`. One file, no database server, created and migrated automatically on first run
 - **Vercel AI Gateway** via the AI SDK (`ai`). Default model is `anthropic/claude-sonnet-5.5` (switch to any gateway model with `AI_GATEWAY_MODEL`), streamed, with prompt caching and optional gateway model fallbacks
 - **Embeddings** are pluggable:
-  - With `AI_GATEWAY_API_KEY` set, Filewell uses dense embeddings through Vercel AI Gateway (default `google/gemini-embedding-001`, change with `AI_GATEWAY_EMBEDDING_MODEL`). Gemini is the default because it matches questions asked in Hindi, Tamil, Marathi, Bengali or Telugu to English documents; in testing, OpenAI's models missed most of them.
-  - Without it, Filewell uses a built-in local lexical embedding. It needs no key and works offline, and is good enough for small knowledge bases.
+  - With `AI_GATEWAY_API_KEY` set, HelpHai uses dense embeddings through Vercel AI Gateway (default `google/gemini-embedding-001`, change with `AI_GATEWAY_EMBEDDING_MODEL`). Gemini is the default because it matches questions asked in Hindi, Tamil, Marathi, Bengali or Telugu to English documents; in testing, OpenAI's models missed most of them.
+  - Without it, HelpHai uses a built-in local lexical embedding. It needs no key and works offline, and is good enough for small knowledge bases.
 - **Razorpay** for INR subscriptions (called over its REST API, no SDK), `jose` for JWTs, `bcryptjs` for password hashing, `unpdf` for PDF text extraction
 
 ```
@@ -105,7 +105,7 @@ To run a production build locally, use `npm run build && npm start`. This needs 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `AUTH_SECRET` | **prod** | Long random string used to sign session cookies and encrypt stored WhatsApp credentials. Generate one with `openssl rand -base64 32`. Changing it logs everyone out and means WhatsApp tokens must be re-entered. Dev falls back to an insecure default |
-| `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://filewell.example.com`. Used in embed snippets |
+| `APP_URL` | **prod** | Public URL with no trailing slash, e.g. `https://helphai.in`. Used in embed snippets |
 | `AI_GATEWAY_API_KEY` | for real AI | From https://vercel.com/ai-gateway. Without it, the app runs in demo mode |
 | `AI_GATEWAY_MODEL` | no | Defaults to `anthropic/claude-sonnet-5.5` (the pilot ceiling; use `anthropic/claude-haiku-5.5` to cut costs further) |
 | `AI_GATEWAY_FALLBACK_MODELS` | no | Comma-separated models the gateway falls back to |
@@ -148,7 +148,7 @@ You need a Razorpay account. Test mode works straight away; live payments need y
 
 ## WhatsApp channel
 
-Each assistant can answer on its client's own WhatsApp Business number through Meta's official **WhatsApp Cloud API**. The client (or you, for them) owns the Meta app and the number, and Meta bills WhatsApp conversation charges to that Meta account. Filewell doesn't need Meta partner status.
+Each assistant can answer on its client's own WhatsApp Business number through Meta's official **WhatsApp Cloud API**. The client (or you, for them) owns the Meta app and the number, and Meta bills WhatsApp conversation charges to that Meta account. HelpHai doesn't need Meta partner status.
 
 The assistant's **WhatsApp** tab walks through setup:
 
@@ -169,7 +169,7 @@ The assistant's **WhatsApp** tab walks through setup:
 - WhatsApp replies count towards the account's monthly message limit. If the limit is reached, the customer gets a generic "can't answer right now" message rather than a billing error.
 - **Pause** stops replies without disconnecting. **Send test** sends Meta's pre-approved `hello_world` template to check the number and token.
 - When the channel is connected, the website widget shows a WhatsApp button that opens `wa.me/<number>`.
-- Filewell only replies to incoming messages, inside WhatsApp's 24-hour customer-service window. It doesn't send marketing or other business-initiated messages, which would need approved templates.
+- HelpHai only replies to incoming messages, inside WhatsApp's 24-hour customer-service window. It doesn't send marketing or other business-initiated messages, which would need approved templates.
 
 Meta can't reach `localhost`. To test locally, expose port 3000 with a tunnel such as `ngrok http 3000` and set `APP_URL` to the tunnel URL before you copy the callback URL.
 
@@ -194,7 +194,7 @@ Widget visitors are anonymous. Each one gets a random visitor ID stored in their
 
 ## Deploy
 
-Filewell keeps its data in a single SQLite file, so deploy it **where the disk persists**: a container with a mounted volume. Serverless hosts with a temporary filesystem, such as Vercel or Netlify, would lose that data.
+HelpHai keeps its data in a single SQLite file, so deploy it **where the disk persists**: a container with a mounted volume. Serverless hosts with a temporary filesystem, such as Vercel or Netlify, would lose that data.
 
 All of the options below use the included `Dockerfile`.
 
@@ -251,7 +251,7 @@ On Render, choose **New → Blueprint** and select this repository. `render.yaml
 ### Option C — Railway or any VPS with Docker
 
 ```bash
-docker build -t filewell .
+docker build -t helphai .
 docker run -d -p 3000:3000 -v filewell_data:/data --env-file .env --name filewell filewell
 ```
 

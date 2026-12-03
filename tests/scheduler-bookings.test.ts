@@ -1,6 +1,6 @@
 /**
  * The scheduler provider and its booking rules, called directly (the policy layer around it is
- * covered by agent-policy and agent-confirm tests). Calendars are Filewell's own here; Google is in
+ * covered by agent-policy and agent-confirm tests). Calendars are HelpHai's own here; Google is in
  * scheduler-google.test.ts.
  */
 import { beforeEach, describe, expect, it } from "vitest";

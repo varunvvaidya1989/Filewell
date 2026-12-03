@@ -1,4 +1,4 @@
-/** Scheduler fixtures: an active setup with two staff calendars kept in Filewell (or Google), and a tool context. */
+/** Scheduler fixtures: an active setup with two staff calendars kept in HelpHai (or Google), and a tool context. */
 import { db, now, type Assistant, type Conversation } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { localToUtc } from "@/lib/agent/providers/scheduler/time";

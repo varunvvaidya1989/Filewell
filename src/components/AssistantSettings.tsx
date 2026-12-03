@@ -288,7 +288,7 @@ export function AssistantSettings({
           </div>
           <label className={`flex items-center gap-3 min-h-11 ${canWhiteLabel ? "" : "opacity-60"}`}>
             <input type="checkbox" disabled={!canWhiteLabel} checked={f.hide_branding} onChange={(e) => set("hide_branding", e.target.checked)} className="h-5 w-5 accent-brand-600" />
-            <span className="text-sm">Remove “Powered by Filewell” from the widget (the “AI assistant” label always stays)</span>
+            <span className="text-sm">Remove “Powered by Help है” from the widget (the “AI assistant” label always stays)</span>
             {!canWhiteLabel && <Lock size={14} className="text-slate-500" />}
           </label>
         </Card>
@@ -331,7 +331,7 @@ export function AssistantSettings({
           </div>
           <div className="border-t border-slate-200 p-3">
             <div className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500">Message {f.character_name || "us"}…</div>
-            <p className="text-xs text-center text-slate-500 mt-2">{f.hide_branding ? "AI assistant" : "AI assistant · Powered by Filewell"}</p>
+            <p className="text-xs text-center text-slate-500 mt-2">{f.hide_branding ? "AI assistant" : "AI assistant · Powered by Help है"}</p>
           </div>
         </div>
       </div>

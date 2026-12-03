@@ -53,7 +53,7 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   if (body.character_name && characterNamesTaken(a.user_id, a.id).some((n) => n.toLowerCase() === body.character_name!.toLowerCase()))
     throw new HttpError(409, `Another of your assistants is already called "${body.character_name}". Character names must be unique.`);
   const ownerPlan = planFor(getUserById(a.user_id)?.plan);
-  if (body.hide_branding && !ownerPlan.whiteLabel) throw new HttpError(402, "Removing Filewell branding requires the Agency plan");
+  if (body.hide_branding && !ownerPlan.whiteLabel) throw new HttpError(402, "Removing HelpHai branding requires the Agency plan");
   if (body.mode === "agentic" && !ownerPlan.agentic) throw new HttpError(402, "Actions (agentic mode) need the Growth or Agency plan");
   if (body.agent_model === "advanced" && !ownerPlan.advancedModel) throw new HttpError(402, "The advanced model needs the Agency plan");
   // A changed welcome message makes its translations stale, so clear them unless new ones are sent.

@@ -25,7 +25,7 @@ export default async function Landing() {
     <div className="bg-white">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="inline-flex min-h-11 items-center" aria-label="Filewell home">
+          <Link href="/" className="inline-flex min-h-11 items-center" aria-label="HelpHai home">
             <Logo />
           </Link>
           <nav aria-label="Primary" className="hidden md:flex items-center gap-8 text-sm text-slate-600">
@@ -100,10 +100,10 @@ export default async function Landing() {
         </div>
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[
-            { icon: BookOpen, title: "Knowledge bases (RAG)", body: "Upload PDFs, docs and URLs. Filewell chunks, embeds and retrieves the right passages so answers stay grounded and cited." },
+            { icon: BookOpen, title: "Knowledge bases (RAG)", body: "Upload PDFs, docs and URLs. HelpHai chunks, embeds and retrieves the right passages so answers stay grounded and cited." },
             { icon: Smile, title: "A character for every client", body: "Each assistant gets its own name, illustrated avatar and personality — Ava for the dentist, Milo for the gym — so visitors remember who helped them." },
             { icon: MessagesSquare, title: "Streaming chat", body: "Fast, token-by-token responses powered by Claude, with conversation history and a library of saved prompts." },
-            { icon: Palette, title: "White-label branding", body: "Per-client name, logo, colors and welcome message. Remove Filewell branding entirely on the Agency plan." },
+            { icon: Palette, title: "White-label branding", body: "Per-client name, logo, colors and welcome message. Remove HelpHai branding entirely on the Agency plan." },
             { icon: Code2, title: "Website + WhatsApp", body: "Paste one script tag on any site — WordPress, Webflow, Shopify — and connect the client's WhatsApp Business number so the same character answers there too." },
             { icon: Inbox, title: "Conversation inbox", body: "Read every conversation your assistants have, spot gaps in the knowledge base and prove value to clients." },
           ].map((f) => (
@@ -158,11 +158,11 @@ export default async function Landing() {
           <h2 className="text-3xl font-semibold tracking-tight text-center">Questions, answered</h2>
           <div className="mt-10 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
             {[
-              ["Which AI model powers Filewell?", "Filewell uses Vercel AI Gateway for chat, so it can run on Claude, GPT, Gemini and other leading models. Answers are grounded in each assistant's own knowledge base and cite their sources."],
-              ["Can I resell this to my clients?", "Yes — that's the point. On the Agency plan you can remove all Filewell branding and give each client their own branded assistant."],
+              ["Which AI model powers HelpHai?", "HelpHai uses Vercel AI Gateway for chat, so it can run on Claude, GPT, Gemini and other leading models. Answers are grounded in each assistant's own knowledge base and cite their sources."],
+              ["Can I resell this to my clients?", "Yes — that's the point. On the Agency plan you can remove all HelpHai branding and give each client their own branded assistant."],
               ["How do payments and GST work?", "Plans are billed in rupees through Razorpay with UPI Autopay, cards or netbanking. Prices exclude 18% GST, which is added at checkout, and Razorpay emails a receipt for every payment. You can add your business name and GSTIN on the billing page."],
               ["What can I upload?", "PDFs, text, Markdown, CSV, JSON and HTML files up to 10 MB, plus any public web page URL or pasted text."],
-              ["Is my clients' data used to train models?", "No. Documents are stored in your Filewell database and only sent to the model as context for the specific question being answered."],
+              ["Is my clients' data used to train models?", "No. Documents are stored in your HelpHai database and only sent to the model as context for the specific question being answered."],
               ["Can it reply on WhatsApp?", "Yes. On the Growth and Agency plans, connect a client's WhatsApp Business number through Meta's official WhatsApp Cloud API. Their character answers WhatsApp messages from the same knowledge base, and every chat shows up in the inbox."],
               ["How do I put the assistant on a website?", "Copy the one-line script from the Embed tab and paste it before </body>. A chat bubble appears in the corner, styled with your client's brand."],
             ].map(([q, a]) => (
@@ -201,7 +201,7 @@ export default async function Landing() {
       <footer className="border-t border-slate-200">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm text-slate-500">
           <Logo className="text-sm" />
-          <p>© {new Date().getFullYear()} Filewell. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} HelpHai. All rights reserved.</p>
         </div>
       </footer>
     </div>

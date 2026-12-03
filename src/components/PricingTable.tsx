@@ -46,7 +46,7 @@ export function PricingTable(
       const rzp = new Razorpay({
         key: sub.keyId,
         subscription_id: sub.subscriptionId,
-        name: "Filewell",
+        name: "HelpHai",
         description: sub.description,
         prefill: sub.prefill,
         theme: { color: "#4f46e5" },

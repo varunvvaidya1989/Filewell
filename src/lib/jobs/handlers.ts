@@ -41,7 +41,7 @@ export const HANDLERS: Record<JobKind, Handler> = {
           assistantId: b.assistant_id,
           kind: "sync_failed",
           dedupeKey: `sync:${b.id}`,
-          message: `Booking ${b.reference} is saved in Filewell but couldn't be ${p.op === "delete" ? "removed from" : "added to"} the calendar (${error}). Please update the calendar by hand.`,
+          message: `Booking ${b.reference} is saved in HelpHai but couldn't be ${p.op === "delete" ? "removed from" : "added to"} the calendar (${error}). Please update the calendar by hand.`,
         });
     },
   },

@@ -28,7 +28,7 @@ export function AuthForm({ mode, next = "/app", email }: { mode: "login" | "sign
   return (
     <main className="min-h-screen flex items-center justify-center bg-gradient-to-b from-brand-50/60 to-white px-4 py-12">
       <div className="w-full max-w-sm">
-        <Link href="/" className="flex justify-center mb-8 min-h-11 items-center" aria-label="Filewell home">
+        <Link href="/" className="flex justify-center mb-8 min-h-11 items-center" aria-label="HelpHai home">
           <Logo className="text-lg" />
         </Link>
         <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">

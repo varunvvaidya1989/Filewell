@@ -1,14 +1,14 @@
-// Creates the four Filewell subscription plans in your Razorpay account and prints
+// Creates the four HelpHai subscription plans in your Razorpay account and prints
 // the env lines to paste into .env. Run once per Razorpay mode (test, then live):
 //   RAZORPAY_KEY_ID=rzp_test_... RAZORPAY_KEY_SECRET=... npm run razorpay:plans
 //
 // Amounts include 18% GST because Razorpay charges the plan amount as-is.
 // Keep these in sync with src/lib/plans.ts.
 const PLANS = [
-  { env: "RAZORPAY_PLAN_GROWTH_MONTHLY", name: "Filewell Growth (monthly)", period: "monthly", rupees: 1499 },
-  { env: "RAZORPAY_PLAN_GROWTH_YEARLY", name: "Filewell Growth (yearly)", period: "yearly", rupees: 14990 },
-  { env: "RAZORPAY_PLAN_AGENCY_MONTHLY", name: "Filewell Agency (monthly)", period: "monthly", rupees: 3999 },
-  { env: "RAZORPAY_PLAN_AGENCY_YEARLY", name: "Filewell Agency (yearly)", period: "yearly", rupees: 39990 },
+  { env: "RAZORPAY_PLAN_GROWTH_MONTHLY", name: "HelpHai Growth (monthly)", period: "monthly", rupees: 1499 },
+  { env: "RAZORPAY_PLAN_GROWTH_YEARLY", name: "HelpHai Growth (yearly)", period: "yearly", rupees: 14990 },
+  { env: "RAZORPAY_PLAN_AGENCY_MONTHLY", name: "HelpHai Agency (monthly)", period: "monthly", rupees: 3999 },
+  { env: "RAZORPAY_PLAN_AGENCY_YEARLY", name: "HelpHai Agency (yearly)", period: "yearly", rupees: 39990 },
 ];
 const GST = 0.18;
 

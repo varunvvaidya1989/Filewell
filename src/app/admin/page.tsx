@@ -42,7 +42,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Admin overview" description="Every account, assistant and conversation on this Filewell instance." />
+      <PageHeader title="Admin overview" description="Every account, assistant and conversation on this HelpHai instance." />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {stats.map(([label, n]) => (
           <Card key={label} className="p-4">

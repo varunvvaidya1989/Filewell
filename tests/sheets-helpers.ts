@@ -18,7 +18,7 @@ export const SHEET_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 export const ASHA = "919876543210";
 export const RAVI = "919812345678";
 
-export const HEADERS = ["Order ID", "Customer", "Phone", "Item", "Status", "Delivery address", "Internal note", "Filewell ref"];
+export const HEADERS = ["Order ID", "Customer", "Phone", "Item", "Status", "Delivery address", "Internal note", "HelpHai ref"];
 export const ORDERS = () => [
   [...HEADERS],
   ["1042", "Asha", "+91 98765 43210", "Cake", "Ready for pickup", "12 MG Road", "VIP discount 20%", ""],
@@ -133,7 +133,7 @@ export function ordersInput(connectionId: string, over: Partial<MappingInput> = 
     record_noun: "order",
     key_column: "Order ID",
     identity_column: "Phone",
-    ref_column: "Filewell ref",
+    ref_column: "HelpHai ref",
     columns: [
       { header: "Order ID", access: "ro", type: "text" },
       { header: "Customer", access: "ro", type: "text" },

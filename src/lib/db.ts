@@ -902,7 +902,7 @@ export type SheetColumn = {
   header: string;
   /** Model-facing field name, derived from the heading (snake_case, unique in the mapping). */
   field: string;
-  /** rw: the assistant may read it and (with add/update on) write it; ro: read only; hidden: never leaves Filewell. */
+  /** rw: the assistant may read it and (with add/update on) write it; ro: read only; hidden: never leaves HelpHai. */
   access: SheetColumnAccess;
   type: SheetColumnType;
   enum?: string[];
@@ -925,7 +925,7 @@ export type SheetMapping = {
   key_column: string | null;
   /** Heading of the customer's phone column: every tool is then scoped to the verified phone. */
   identity_column: string | null;
-  /** Heading of the column Filewell writes its confirmation id into (idempotent adds). */
+  /** Heading of the column HelpHai writes its confirmation id into (idempotent adds). */
   ref_column: string | null;
   columns_json: string;
   /** sha256 of the heading row when the owner approved the mapping; a change takes the tools offline. */

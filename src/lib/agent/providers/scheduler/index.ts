@@ -24,7 +24,7 @@ import { loadConfig, matchService, normalizePhone, publicName, type SchedulerCon
 import { addDays, formatLocal, isLocalDate, localParts, localToUtc, parseHhmm, toLocalIso } from "./time";
 
 /**
- * The Filewell Scheduler as tools (docs/design/agentic-assistant.md §4.2, Phase 2).
+ * The HelpHai Scheduler as tools (docs/design/agentic-assistant.md §4.2, Phase 2).
  * Availability is computed in code; the model only ever offers times find_slots returned, and every
  * change is a confirmed write whose card is written here, from the stored input.
  */
@@ -439,7 +439,7 @@ export const schedulerProvider: ToolProvider = {
         let calendar = "not_applicable";
         if (b.sync_status !== "not_applicable") calendar = (await syncBooking(ctx.assistant.id, b.id, "upsert", { tz })) ? "added" : "will_retry";
         // The old booking's event goes whatever calendar the new one is on (a move to another resource's
-        // Filewell-only calendar still removes the event from the first resource's Google calendar).
+        // HelpHai-only calendar still removes the event from the first resource's Google calendar).
         if (b.rescheduled_from) {
           const old = db().prepare("SELECT test, ext_event_id FROM bookings WHERE id = ? AND assistant_id = ?").get(b.rescheduled_from, ctx.assistant.id) as
             | { test: number; ext_event_id: string | null }

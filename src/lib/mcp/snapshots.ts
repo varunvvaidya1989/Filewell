@@ -4,7 +4,7 @@ import { toolFingerprint, type McpTool } from "./client";
 
 /**
  * Approved MCP tool definitions per connection (§6.3 item 7). A health check records what the server
- * lists now; a tool Filewell relies on whose definition changed, or that disappeared, is drift and
+ * lists now; a tool HelpHai relies on whose definition changed, or that disappeared, is drift and
  * takes the connection to needs_review until the owner checks it again.
  */
 
@@ -14,7 +14,7 @@ type Row = { endpoint: string; tool_name: string; fingerprint: string; approved_
 
 const MAX_TOOL_JSON = 32_000;
 
-/** Records the live definitions of the tools Filewell uses from one endpoint (others are ignored). */
+/** Records the live definitions of the tools HelpHai uses from one endpoint (others are ignored). */
 export function recordSeen(o: { assistantId: string; connectionId: string; endpoint: string; tools: McpTool[]; used: string[] }) {
   const t = now();
   const stmt = db().prepare(

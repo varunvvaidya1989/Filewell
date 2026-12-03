@@ -208,7 +208,7 @@ describe("bookings copied to Google", () => {
     expect(b).toMatchObject({ status: "confirmed", sync_status: "synced", ext_event_id: eventIdFor(b.id) });
     const ev = JSON.parse(calls.find((c) => c.method === "POST" && c.url.includes("/events"))!.body);
     expect(ev.id).toBe(eventIdFor(b.id));
-    expect(ev.summary).toBe(`Haircut · Filewell ${b.reference}`);
+    expect(ev.summary).toBe(`Haircut · HelpHai ${b.reference}`);
     expect(JSON.stringify(ev)).not.toMatch(/Asha|98765|attendees/);
     expect(ev.start).toEqual({ dateTime: "2026-12-07T05:30:00.000Z", timeZone: "Asia/Kolkata" });
   });
