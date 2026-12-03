@@ -32,6 +32,23 @@ beforeEach(() => {
   signedIn = null;
 });
 
+describe("widget chat request", () => {
+  it("accepts a card answer with a real card id (cfm_ + letters and digits)", async () => {
+    const f = seed();
+    const key = keyOf(f.assistantId);
+    const res = await widgetChatRoute.POST(
+      new Request(`http://test.local/api/widget/${key}/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.9.9.9" },
+        body: JSON.stringify({ visitorId: "visitor-12345", message: "Confirm", confirm: { id: "cfm_k3j9x0a1b2c3d4e5", decision: "yes" } }),
+      }),
+      params({ key }),
+    );
+    await res.text();
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("launcher text (meta)", () => {
   async function meta(key: string, lang?: string) {
     const res = await metaRoute.GET(new Request(`http://test.local/api/widget/${key}/meta${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`), params({ key }));

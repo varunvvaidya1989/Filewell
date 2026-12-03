@@ -14,6 +14,8 @@ const schema = z.object({
   conversationId: z.string().nullish(),
   visitorId: z.string().min(8).max(64),
   message: z.string().trim().min(1).max(4000),
+  // The visitor tapped a button on a confirmation card (agentic mode).
+  confirm: z.object({ id: z.string().regex(/^cfm_[\w-]{1,64}$/), decision: z.enum(["yes", "no"]) }).nullish(),
 });
 
 export const POST = route<{ key: string }>(async (req, { key }) => {
@@ -36,5 +38,5 @@ export const POST = route<{ key: string }>(async (req, { key }) => {
     source: "widget",
     visitorId: body.visitorId,
   });
-  return new Response(runChatTurn({ assistant, owner, conversation, userText: body.message, locale }), { headers: ndjsonHeaders });
+  return new Response(runChatTurn({ assistant, owner, conversation, userText: body.message, locale, action: { confirm: body.confirm } }), { headers: ndjsonHeaders });
 });

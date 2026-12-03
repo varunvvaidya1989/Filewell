@@ -84,7 +84,8 @@ async function turn(message: string, opts: { source?: "widget" | "whatsapp" | "a
     content: string;
     guardrail: string | null;
   }[];
-  const usage = (db().prepare("SELECT COUNT(*) n FROM usage_events WHERE user_id = ?").get(f.owner.id) as { n: number }).n;
+  // Plan usage: one 'message' row per answered turn ('model_call' rows track cost separately).
+  const usage = (db().prepare("SELECT COUNT(*) n FROM usage_events WHERE user_id = ? AND kind = 'message'").get(f.owner.id) as { n: number }).n;
   return { events, shown, msgs, usage, textEvents: events.filter((e) => e.type === "text").map((e) => e.text).join("") };
 }
 

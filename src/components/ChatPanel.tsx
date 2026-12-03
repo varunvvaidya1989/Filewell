@@ -2,14 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, BookOpen, Square, Sparkles, ChevronDown } from "lucide-react";
-import { streamChat } from "@/lib/client";
+import { streamChat, type ChatConfirmCard } from "@/lib/client";
 import { Markdown } from "./Markdown";
 import { cx } from "./ui";
 import { textOn } from "@/lib/color";
 import { fmt, widgetStrings, type WidgetKey } from "@/lib/i18n/widget";
 
 /** Text in the chat box; the website widget passes these in the visitor's language. */
-export type ChatLabels = Pick<Record<WidgetKey, string>, "placeholder" | "messageLabel" | "send" | "stop" | "typing" | "typingLabel" | "sources" | "connectionLost">;
+export type ChatLabels = Pick<
+  Record<WidgetKey, string>,
+  "placeholder" | "messageLabel" | "send" | "stop" | "typing" | "typingLabel" | "sources" | "connectionLost" | "agentWorking"
+>;
+
+/** One tool call in an agentic turn. Visitors see the title; the playground also sees status and data. */
+export type UIToolActivity = { id: string; title: string; tool: string; status?: string; summary?: string; input?: unknown; output?: unknown };
 const EN = widgetStrings("en");
 
 export type UIMessage = {
@@ -20,6 +26,11 @@ export type UIMessage = {
   error?: boolean;
   /** Set when a guardrail blocked the question or replaced the reply (playground shows why). */
   guard?: { stage: "input" | "output"; verdict: string; reason: string };
+  /** Agentic mode: tools used in this reply. */
+  activity?: UIToolActivity[];
+  /** Agentic mode: a summary waiting for the customer's confirmation, and what became of it. */
+  card?: ChatConfirmCard;
+  cardStatus?: "pending" | "committed" | "declined" | "expired" | "failed";
 };
 
 export type PromptOption = { id: string; title: string; content: string };
@@ -63,7 +74,7 @@ export function ChatPanel(props: {
     ta.style.height = Math.min(ta.scrollHeight, 200) + "px";
   }
 
-  async function send(text: string) {
+  async function send(text: string, confirm?: { id: string; decision: "yes" | "no" }) {
     const message = text.trim();
     if (!message || busy) return;
     setInput("");
@@ -75,7 +86,7 @@ export function ChatPanel(props: {
     abortRef.current = ctrl;
     const patch = (fn: (m: UIMessage) => UIMessage) => setMessages((ms) => ms.map((m) => (m.id === asstId ? fn(m) : m)));
     try {
-      for await (const ev of streamChat(props.endpoint, { ...props.extraBody, conversationId: convRef.current, message }, ctrl.signal)) {
+      for await (const ev of streamChat(props.endpoint, { ...props.extraBody, conversationId: convRef.current, message, confirm }, ctrl.signal)) {
         if (ev.type === "meta") {
           setDemo(ev.demo);
           if (convRef.current !== ev.conversationId) {
@@ -87,6 +98,17 @@ export function ChatPanel(props: {
         // A guardrail swapped the reply: show the replacement and drop the sources it relied on.
         else if (ev.type === "replace") patch((m) => ({ ...m, content: ev.text, sources: undefined }));
         else if (ev.type === "guard") patch((m) => ({ ...m, guard: { stage: ev.stage, verdict: ev.verdict, reason: ev.reason }, sources: undefined }));
+        else if (ev.type === "tool_call")
+          patch((m) => ({ ...m, activity: [...(m.activity || []), { id: ev.id, title: ev.title, tool: ev.tool, input: ev.input }] }));
+        else if (ev.type === "tool_result")
+          patch((m) => ({
+            ...m,
+            activity: (m.activity || []).map((a) => (a.id === ev.id ? { ...a, status: ev.status, summary: ev.summary, output: ev.output } : a)),
+          }));
+        else if (ev.type === "confirm_request") patch((m) => ({ ...m, card: ev.card, cardStatus: "pending" }));
+        // The answer to an earlier card: mark that card, wherever it is in the chat.
+        else if (ev.type === "confirm_resolved")
+          setMessages((ms) => ms.map((m) => (m.card?.id === ev.id ? { ...m, cardStatus: ev.status } : m)));
         else if (ev.type === "error") patch((m) => ({ ...m, content: m.content || ev.error, error: !m.content }));
       }
     } catch (e) {
@@ -113,10 +135,22 @@ export function ChatPanel(props: {
           )}
           {messages.map((m) => (
             <Bubble key={m.id} role={m.role} color={color} error={m.error} avatar={props.character?.avatar}>
+              {m.role === "assistant" && !!m.activity?.length && (
+                <ToolActivityList activity={m.activity} detailed={!props.compact} working={busy && m.id === last?.id && !m.content} label={L.agentWorking} />
+              )}
               {m.role === "assistant" ? (
                 m.content ? (
                   <>
                     <Markdown>{m.content}</Markdown>
+                    {m.card && (
+                      <ConfirmCardView
+                        card={m.card}
+                        status={m.cardStatus || "pending"}
+                        color={color}
+                        disabled={busy || m.id !== last?.id}
+                        onAnswer={(a) => send(a.label, { id: m.card!.id, decision: a.id })}
+                      />
+                    )}
                     {!!m.sources?.length && <Sources sources={m.sources} label={L.sources} />}
                     {/* Agencies testing in the playground see why a guardrail stepped in; visitors don't. */}
                     {m.guard && !props.compact && (
@@ -270,6 +304,97 @@ function Bubble({
       >
         {children}
       </div>
+    </div>
+  );
+}
+
+const STATUS_TEXT: Record<string, string> = {
+  ok: "done",
+  error: "failed",
+  denied: "not allowed",
+  timeout: "timed out",
+  needs_confirmation: "waiting for confirmation",
+  unavailable: "unavailable",
+  rate_limited: "limit reached",
+};
+
+/** Tools used in a reply. Visitors see what is happening; the playground also sees status, input and output. */
+function ToolActivityList({ activity, detailed, working, label }: { activity: UIToolActivity[]; detailed: boolean; working: boolean; label: string }) {
+  return (
+    <ul className="mb-2 space-y-1 text-xs text-slate-500" aria-live="polite">
+      {activity.map((a) => (
+        <li key={a.id}>
+          {detailed ? (
+            <details>
+              <summary className="cursor-pointer select-none">
+                <span className="font-medium text-slate-700">{a.tool}</span> · {a.status ? STATUS_TEXT[a.status] || a.status : "running…"}
+                {a.summary ? ` · ${a.summary}` : ""}
+              </summary>
+              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-white border border-slate-200 p-2 text-[11px] text-slate-600">
+                {JSON.stringify({ input: a.input, output: a.output }, null, 2)}
+              </pre>
+            </details>
+          ) : (
+            <span>
+              {a.title}
+              {a.status ? "" : "…"}
+            </span>
+          )}
+        </li>
+      ))}
+      {working && !detailed && <li className="italic">{label}</li>}
+    </ul>
+  );
+}
+
+function ConfirmCardView({
+  card,
+  status,
+  color,
+  disabled,
+  onAnswer,
+}: {
+  card: ChatConfirmCard;
+  status: NonNullable<UIMessage["cardStatus"]>;
+  color: string;
+  disabled: boolean;
+  onAnswer: (a: ChatConfirmCard["actions"][number]) => void;
+}) {
+  const open = status === "pending";
+  return (
+    <div className="mt-3 rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800">
+      <p className="font-semibold">{card.title}</p>
+      {!!card.fields.length && (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {card.fields.map((f, i) => (
+            <div key={i} className="contents">
+              <dt className="text-slate-500">{f.label}</dt>
+              <dd className="font-medium break-words">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {card.note && <p className="mt-2 text-xs text-slate-500">{card.note}</p>}
+      {open ? (
+        <div className="mt-3 flex gap-2 flex-wrap">
+          {card.actions.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => onAnswer(a)}
+              className={cx("rounded-lg px-3 min-h-11 sm:min-h-9 text-sm font-medium disabled:opacity-40", a.id === "no" && "border border-slate-300 bg-white text-slate-700")}
+              style={a.id === "yes" ? { background: color, color: textOn(color) } : undefined}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className={cx("mt-2 text-xs font-medium", status === "committed" ? "text-green-700" : "text-slate-500")}>
+          {status === "committed" ? "✓ Confirmed" : status === "declined" ? "Not confirmed" : status === "failed" ? "Couldn't be completed" : "Expired"}
+        </p>
+      )}
     </div>
   );
 }
