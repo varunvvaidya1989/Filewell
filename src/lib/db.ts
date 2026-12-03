@@ -243,6 +243,15 @@ CREATE TABLE IF NOT EXISTS connections (
 );
 CREATE INDEX IF NOT EXISTS connections_assistant ON connections(assistant_id);
 -- OAuth sign-ins in progress (single use, 10 minutes).
+-- An agency sign-in with Google in progress (single use, 10 minutes). Separate from oauth_states,
+-- which are for connecting a Google account to one assistant.
+CREATE TABLE IF NOT EXISTS login_states (
+  id TEXT PRIMARY KEY,
+  verifier_enc TEXT NOT NULL,
+  nonce TEXT NOT NULL,
+  next_path TEXT NOT NULL DEFAULT '/app',
+  expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS oauth_states (
   id TEXT PRIMARY KEY,
   assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
@@ -494,6 +503,9 @@ function migrate(conn: Database.Database) {
   addU("account_type", "TEXT NOT NULL DEFAULT 'owner'");
   // Sessions issued before this time are rejected (set when a password is reset).
   addU("password_changed_at", "INTEGER");
+  // Sign in with Google: the Google account's stable id ("sub"). Accounts made with Google have no password.
+  addU("google_sub", "TEXT");
+  conn.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL");
 
   const dcols = new Set((conn.prepare("PRAGMA table_info(documents)").all() as { name: string }[]).map((c) => c.name));
   if (!dcols.has("added_by")) conn.exec("ALTER TABLE documents ADD COLUMN added_by TEXT");
@@ -608,6 +620,7 @@ export type User = {
   id: string;
   email: string;
   name: string;
+  /** Empty for accounts made with Google that never set a password. */
   password_hash: string;
   role: "user" | "admin";
   /** "owner" for agencies who sign up; "client" for accounts created from an invite link. */
@@ -625,6 +638,8 @@ export type User = {
   pending_subscription_id: string | null;
   /** Unix ms of the last password reset; older sessions are signed out. */
   password_changed_at: number | null;
+  /** The linked Google account's id, for Sign in with Google. */
+  google_sub: string | null;
   created_at: number;
 };
 

@@ -201,6 +201,10 @@ export default async function Landing() {
       <footer className="border-t border-slate-200">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-sm text-slate-500">
           <Logo className="text-sm" />
+          <nav className="flex gap-5">
+            <Link href="/privacy" className="py-2 hover:text-slate-900">Privacy</Link>
+            <Link href="/terms" className="py-2 hover:text-slate-900">Terms</Link>
+          </nav>
           <p>© {new Date().getFullYear()} HelpHai. All rights reserved.</p>
         </div>
       </footer>
