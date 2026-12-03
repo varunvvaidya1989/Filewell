@@ -136,7 +136,7 @@ export default function PrivacyPage() {
           Anthropic, OpenAI or Google); when you click &ldquo;Draft my setup&rdquo;, event times and titles are sent to the AI model to write
           the suggestion. They process it only to return a response.
         </li>
-        <li><strong>Our hosting provider, Fly.io</strong> (servers in Mumbai, India), which stores HelpHai&rsquo;s database.</li>
+        <li><strong>Our hosting provider, Fly.io</strong> (servers in Singapore), which stores HelpHai&rsquo;s database.</li>
         <li>
           <strong>The business that owns the assistant</strong> and the people it gives access to can see bookings and records the assistant
           made.
@@ -148,7 +148,7 @@ export default function PrivacyPage() {
       <h3>4.4 How we store and protect Google user data</h3>
       <ul>
         <li>Google access and refresh tokens are encrypted at rest with AES-256-GCM, each bound to the one assistant it belongs to. Refresh tokens never leave our servers; the only exception for access tokens is that, when you open Google&rsquo;s file picker to choose a spreadsheet, a short-lived access token is passed to your own browser so the picker can show your files.</li>
-        <li>All data is sent over HTTPS and stored in our database on Fly.io servers in India.</li>
+        <li>All data is sent over HTTPS and stored in our database on Fly.io servers in Singapore.</li>
         <li>We store only what the features above need: tokens, your Google email, the calendar ids and spreadsheet ids you choose, your column settings, and the bookings and record changes HelpHai made. We do not keep copies of your other calendar events or sheet rows.</li>
         <li>Only the assistant&rsquo;s owner and people they give access to can use a connection. No person at HelpHai reads your Google user data unless you ask us to for support, it is needed for security (such as investigating abuse), or the law requires it.</li>
       </ul>
@@ -182,7 +182,7 @@ export default function PrivacyPage() {
 
       <h2>6. Who we share data with</h2>
       <ul>
-        <li><strong>Fly.io</strong> — hosting and storage (servers in Mumbai, India).</li>
+        <li><strong>Fly.io</strong> — hosting and storage (servers in Singapore).</li>
         <li><strong>Vercel (AI Gateway) and AI model providers</strong> — to generate replies, as described above.</li>
         <li><strong>Razorpay</strong> — subscription payments; and, if a business connects its own Razorpay account, to create the payment links it approves.</li>
         <li><strong>Meta (WhatsApp Business Platform)</strong> — to send and receive WhatsApp messages for businesses that connect WhatsApp.</li>
