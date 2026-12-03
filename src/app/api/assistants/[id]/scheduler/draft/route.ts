@@ -2,7 +2,7 @@ import { z } from "zod";
 import { route, json, authed, HttpError } from "@/lib/api";
 import { requireAssistantApi } from "@/lib/access";
 import { db } from "@/lib/db";
-import { getConnection } from "@/lib/connections";
+import { getConnectionFor } from "@/lib/connections";
 import { applyDraft, startDraft, type DraftDoc } from "@/lib/agent/providers/scheduler/draft";
 import { parseHhmm } from "@/lib/agent/providers/scheduler/time";
 import { requireSchedulerPlan, schedulerSetup } from "@/lib/scheduler-admin";
@@ -17,7 +17,7 @@ export const POST = route<{ id: string }>(async (req, { id }) => {
   const { assistant } = requireAssistantApi(user, id, "manage");
   requireSchedulerPlan(assistant);
   const { calendars } = z.object({ calendars: z.array(calendar).max(20) }).parse(await req.json());
-  for (const c of calendars) if (!getConnection(id, c.connectionId)) throw new HttpError(400, "Unknown Google connection");
+  for (const c of calendars) if (!getConnectionFor(id, c.connectionId, "calendar")) throw new HttpError(400, "Unknown Google connection");
   const draftId = startDraft(id, calendars);
   return json({ draftId }, 202);
 });
@@ -56,7 +56,7 @@ export const PUT = route<{ id: string }>(async (req, { id }) => {
   const { assistant } = requireAssistantApi(user, id, "manage");
   requireSchedulerPlan(assistant);
   const body = z.object({ draftId: z.string().min(1).max(64), draft: draftDoc }).parse(await req.json());
-  for (const r of body.draft.resources) if (r.calendar && !getConnection(id, r.calendar.connectionId)) throw new HttpError(400, "Unknown Google connection");
+  for (const r of body.draft.resources) if (r.calendar && !getConnectionFor(id, r.calendar.connectionId, "calendar")) throw new HttpError(400, "Unknown Google connection");
   if (!body.draft.services.length || !body.draft.hours.length) throw new HttpError(400, "Keep at least one service and opening hours");
   try {
     applyDraft(id, body.draftId, body.draft as DraftDoc);

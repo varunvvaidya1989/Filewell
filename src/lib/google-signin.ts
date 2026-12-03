@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { db, now, type Connection } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { decrypt, encrypt } from "@/lib/secrets";
-import { emailFromIdToken, exchangeCode, googleAuthUrl, pkcePair } from "@/lib/google";
+import { emailFromIdToken, exchangeCode, googleAuthUrl, pkcePair, type GooglePurpose } from "@/lib/google";
 import { saveGoogleConnection } from "@/lib/connections";
 import { enqueue } from "@/lib/jobs/queue";
 
@@ -16,20 +16,30 @@ import { enqueue } from "@/lib/jobs/queue";
 const STATE_TTL_MS = 10 * 60_000;
 export const CONNECT_LINK_TTL_MS = 24 * 3_600_000;
 
-export function beginGoogleSignIn(o: { assistantId: string; userId: string | null; connectLinkId?: string | null; returnTo: string }): string {
+export function beginGoogleSignIn(o: { assistantId: string; userId: string | null; connectLinkId?: string | null; returnTo: string; purpose?: GooglePurpose }): string {
   const { verifier, challenge } = pkcePair();
   const id = newId("ost");
+  const purpose = o.purpose ?? "calendar";
   db()
-    .prepare("INSERT INTO oauth_states (id, assistant_id, user_id, connect_link_id, verifier_enc, return_to, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(id, o.assistantId, o.userId, o.connectLinkId ?? null, encrypt(verifier, `oauth_states:${id}`), o.returnTo, now() + STATE_TTL_MS);
-  return googleAuthUrl(id, challenge);
+    .prepare("INSERT INTO oauth_states (id, assistant_id, user_id, connect_link_id, purpose, verifier_enc, return_to, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(id, o.assistantId, o.userId, o.connectLinkId ?? null, purpose, encrypt(verifier, `oauth_states:${id}`), o.returnTo, now() + STATE_TTL_MS);
+  return googleAuthUrl(id, challenge, purpose);
 }
 
 export class SignInError extends Error {
   name = "SignInError";
 }
 
-type StateRow = { id: string; assistant_id: string; user_id: string | null; connect_link_id: string | null; verifier_enc: string; return_to: string; expires_at: number };
+type StateRow = {
+  id: string;
+  assistant_id: string;
+  user_id: string | null;
+  connect_link_id: string | null;
+  purpose: GooglePurpose;
+  verifier_enc: string;
+  return_to: string;
+  expires_at: number;
+};
 
 /** Finishes a sign-in: the state is consumed first (so a replayed callback fails), then the code is exchanged. */
 export async function finishGoogleSignIn(o: { state: string; code: string; currentUserId: string | null }): Promise<{ connection: Connection; returnTo: string }> {
@@ -45,7 +55,13 @@ export async function finishGoogleSignIn(o: { state: string; code: string; curre
   const verifier = decrypt(row.verifier_enc, `oauth_states:${row.id}`);
   if (!verifier) throw new SignInError("Sign-in couldn't be verified. Please start again.");
   const tokens = await exchangeCode(o.code, verifier);
-  const connection = saveGoogleConnection({ assistantId: row.assistant_id, userId: row.user_id, tokens, email: emailFromIdToken(tokens.id_token) });
+  const connection = saveGoogleConnection({
+    assistantId: row.assistant_id,
+    userId: row.user_id,
+    tokens,
+    email: emailFromIdToken(tokens.id_token),
+    purpose: row.purpose === "sheets" ? "sheets" : "calendar",
+  });
   enqueue("health_check", { connectionId: connection.id }, { dedupeKey: `health:${connection.id}`, runAt: now() + 60_000, maxAttempts: 1 });
   return { connection, returnTo: row.return_to };
 }

@@ -8,7 +8,7 @@ import { newId } from "@/lib/ids";
  * it after it was resolved opens it again.
  */
 
-export type AlertKind = "connection_down" | "needs_reconnect" | "sync_failed" | "cost_ceiling" | "draft_ready";
+export type AlertKind = "connection_down" | "needs_reconnect" | "sync_failed" | "cost_ceiling" | "draft_ready" | "sheet_review";
 
 export function raiseAlert(o: { assistantId: string; connectionId?: string | null; kind: AlertKind; message: string; dedupeKey: string }) {
   const conn = db();

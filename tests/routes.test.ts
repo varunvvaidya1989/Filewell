@@ -33,6 +33,10 @@ const draftRoute = await import("@/app/api/assistants/[id]/scheduler/draft/route
 const connectionsRoute = await import("@/app/api/assistants/[id]/connections/route");
 const googleRoute = await import("@/app/api/assistants/[id]/connections/google/route");
 const bookingsRoute = await import("@/app/api/assistants/[id]/bookings/route");
+const sheetsRoute = await import("@/app/api/assistants/[id]/sheets/route");
+const sheetRoute = await import("@/app/api/assistants/[id]/sheets/[mappingId]/route");
+const inspectRoute = await import("@/app/api/assistants/[id]/sheets/inspect/route");
+const pickerRoute = await import("@/app/api/assistants/[id]/connections/google/picker-token/route");
 
 const EMPTY_SETUP = {
   settings: { min_notice_min: 60, booking_window_days: 30, cancel_window_min: 240, slot_step_min: 15, max_active_per_customer: 2, hold_ttl_min: 10, include_customer_name: false, status: "draft" },
@@ -54,6 +58,28 @@ function makeConnection(assistantId: string): string {
   return id;
 }
 
+/** A Sheets connection with no stored sign-in (made by `createdBy`), so routes never call Google. */
+function makeSheetsConnection(assistantId: string, createdBy: string | null = null): string {
+  const id = newId("con");
+  const t = now();
+  db()
+    .prepare("INSERT INTO connections (id, assistant_id, provider, purpose, label, status, status_changed_at, created_by, created_at, updated_at) VALUES (?, ?, 'google', 'sheets', 'Google Sheets', 'needs_reconnect', ?, ?, ?, ?)")
+    .run(id, assistantId, t, createdBy, t, t);
+  return id;
+}
+
+function makeMapping(assistantId: string): string {
+  const id = newId("shm");
+  const t = now();
+  db()
+    .prepare(
+      `INSERT INTO sheet_mappings (id, assistant_id, connection_id, spreadsheet_id, sheet_title, columns_json, header_fingerprint, created_at, updated_at)
+       VALUES (?, ?, ?, 'sheet', 'Orders', '[]', 'x', ?, ?)`,
+    )
+    .run(id, assistantId, makeSheetsConnection(assistantId), t, t);
+  return id;
+}
+
 function makeBooking(assistantId: string): string {
   const t = now();
   const res = newId("res"), svc = newId("svc"), id = newId("bkg");
@@ -72,7 +98,8 @@ function makeLead(assistantId: string): string {
   db().prepare("INSERT INTO leads (id, assistant_id, name, phone, created_at) VALUES (?, ?, 'Asha', '919876543210', ?)").run(id, assistantId, now());
   return id;
 }
-type Handler = (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
+// Routes with more params (e.g. [mappingId]) get them from Case.params.
+type Handler = (req: Request, ctx: { params: Promise<{ id: string; mappingId: string }> }) => Promise<Response>;
 type Case = {
   name: string;
   need: Permission;
@@ -82,6 +109,8 @@ type Case = {
   query?: string | ((f: Fixture) => string);
   /** A value, or a function of the fixture (e.g. to create a record first). */
   body?: unknown | ((f: Fixture) => unknown);
+  /** Route params besides `id`. */
+  params?: (f: Fixture) => Record<string, string>;
 };
 
 const cases: Case[] = [
@@ -128,6 +157,13 @@ const cases: Case[] = [
   { name: "GET start Google sign-in", need: "manage", handler: googleRoute.GET, id: (f) => f.assistantId },
   { name: "GET bookings", need: "inbox", handler: bookingsRoute.GET, id: (f) => f.assistantId },
   { name: "PATCH booking", need: "reply", handler: bookingsRoute.PATCH, id: (f) => f.assistantId, method: "PATCH", body: (f: Fixture) => ({ bookingId: makeBooking(f.assistantId), action: "no_show" }) },
+  // Phase 3: Sheets records.
+  { name: "GET records", need: "manage", handler: sheetsRoute.GET, id: (f) => f.assistantId },
+  { name: "POST record sheet", need: "manage", handler: sheetsRoute.POST, id: (f) => f.assistantId, method: "POST", body: {} },
+  { name: "PUT record sheet", need: "manage", handler: sheetRoute.PUT, id: (f) => f.assistantId, method: "PUT", body: {}, params: (f) => ({ mappingId: makeMapping(f.assistantId) }) },
+  { name: "DELETE record sheet", need: "manage", handler: sheetRoute.DELETE, id: (f) => f.assistantId, method: "DELETE", params: (f) => ({ mappingId: makeMapping(f.assistantId) }) },
+  { name: "GET inspect spreadsheet", need: "manage", handler: inspectRoute.GET, id: (f) => f.assistantId, query: (f) => `?connection=${makeSheetsConnection(f.assistantId)}&spreadsheet=bad` },
+  { name: "GET picker token", need: "manage", handler: pickerRoute.GET, id: (f) => f.assistantId, query: (f) => `?connection=${makeSheetsConnection(f.assistantId, signedIn?.id ?? null)}` },
 ];
 
 type Who = { label: string; make: (f: Fixture) => User; grants: Permission[] | "owner" | "admin" | "none" };
@@ -170,7 +206,7 @@ async function call(c: Case, f: Fixture) {
     init.headers = { "content-type": "application/json" };
   }
   const query = typeof c.query === "function" ? c.query(f) : c.query || "";
-  const res = await c.handler(new Request(`http://test.local/x${query}`, init), { params: Promise.resolve({ id: c.id(f) }) });
+  const res = await c.handler(new Request(`http://test.local/x${query}`, init), { params: Promise.resolve({ id: c.id(f), mappingId: "", ...(c.params?.(f) ?? {}) }) });
   await res.text(); // drain streamed responses (playground chat) before the next test
   return res.status;
 }

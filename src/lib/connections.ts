@@ -1,14 +1,15 @@
 import "server-only";
-import { db, now, type Connection, type ConnectionStatus } from "@/lib/db";
+import { db, now, type Connection, type ConnectionPurpose, type ConnectionStatus } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { decrypt, encrypt, needsReencrypt } from "@/lib/secrets";
 import { raiseAlert, resolveAlert } from "@/lib/alerts";
 import { GoogleAuthError, refreshAccessToken, revokeToken, type GoogleTokens } from "@/lib/google";
 
 /**
- * Outside accounts an assistant uses (Phase 2: Google). Tenant rules (§6.2): every lookup takes the
- * assistant id, connections are never shared between assistants, and tokens never leave this module
- * except as a bearer header.
+ * Outside accounts an assistant uses (Google: calendar for the scheduler, Sheets for records). Tenant
+ * rules (§6.2): every lookup takes the assistant id, connections are never shared between assistants,
+ * and tokens never leave this module except as a bearer header (and, for Sheets only, the short-lived
+ * drive.file token the owner's browser needs to open the Google Picker).
  */
 
 export type Credentials = { access_token: string; refresh_token: string; expires_at: number };
@@ -35,11 +36,17 @@ export function getConnection(assistantId: string, id: string): Connection | nul
   return (db().prepare("SELECT * FROM connections WHERE id = ? AND assistant_id = ?").get(id, assistantId) as Connection | undefined) || null;
 }
 
+/** A connection only if it was made for this purpose (a Sheets sign-in can't stand in for a calendar). */
+export function getConnectionFor(assistantId: string, id: string, purpose: ConnectionPurpose): Connection | null {
+  const c = getConnection(assistantId, id);
+  return c && c.purpose === purpose ? c : null;
+}
+
 export type PublicConnection = Omit<Connection, "credentials_enc">;
 
-export function listConnections(assistantId: string): PublicConnection[] {
+export function listConnections(assistantId: string, purpose?: ConnectionPurpose): PublicConnection[] {
   const rows = db().prepare("SELECT * FROM connections WHERE assistant_id = ? ORDER BY created_at").all(assistantId) as Connection[];
-  return rows.map(({ credentials_enc: _, ...rest }) => rest);
+  return rows.filter((r) => !purpose || r.purpose === purpose).map(({ credentials_enc: _, ...rest }) => rest);
 }
 
 function writeCredentials(c: Pick<Connection, "id" | "assistant_id">, creds: Credentials) {
@@ -59,22 +66,29 @@ export function readCredentials(c: Connection): Credentials | null {
   }
 }
 
-/** Saves a Google sign-in. Signing in again with the same account updates that connection. */
-export function saveGoogleConnection(o: { assistantId: string; userId: string | null; tokens: GoogleTokens; email: string | null }): Connection {
+/**
+ * Saves a Google sign-in. Signing in again with the same account for the same purpose updates that
+ * connection; the same account used for the calendar and for Sheets is two connections with two grants.
+ */
+export function saveGoogleConnection(o: { assistantId: string; userId: string | null; tokens: GoogleTokens; email: string | null; purpose?: ConnectionPurpose }): Connection {
   if (!o.tokens.refresh_token) throw new GoogleAuthError("no_refresh_token", "Google didn't return offline access. Please try again.");
   const conn = db();
   const t = now();
+  const purpose = o.purpose ?? "calendar";
   const existing = o.email
-    ? (conn.prepare("SELECT * FROM connections WHERE assistant_id = ? AND provider = 'google' AND account_label = ?").get(o.assistantId, o.email) as Connection | undefined)
+    ? (conn.prepare("SELECT * FROM connections WHERE assistant_id = ? AND provider = 'google' AND purpose = ? AND account_label = ?").get(o.assistantId, purpose, o.email) as
+        | Connection
+        | undefined)
     : undefined;
   const id = existing?.id ?? newId("con");
+  const name = purpose === "sheets" ? "Google Sheets" : "Google";
   if (!existing)
     conn
       .prepare(
-        `INSERT INTO connections (id, assistant_id, provider, label, account_label, scopes, status, status_changed_at, created_by, created_at, updated_at)
-         VALUES (?, ?, 'google', ?, ?, ?, 'connected', ?, ?, ?, ?)`,
+        `INSERT INTO connections (id, assistant_id, provider, purpose, label, account_label, scopes, status, status_changed_at, created_by, created_at, updated_at)
+         VALUES (?, ?, 'google', ?, ?, ?, ?, 'connected', ?, ?, ?, ?)`,
       )
-      .run(id, o.assistantId, o.email ? `Google (${o.email})` : "Google", o.email, o.tokens.scope || "", t, o.userId, t, t);
+      .run(id, o.assistantId, purpose, o.email ? `${name} (${o.email})` : name, o.email, o.tokens.scope || "", t, o.userId, t, t);
   else conn.prepare("UPDATE connections SET scopes = ?, consecutive_failures = 0 WHERE id = ?").run(o.tokens.scope || existing.scopes, id);
   writeCredentials({ id, assistant_id: o.assistantId }, { access_token: o.tokens.access_token, refresh_token: o.tokens.refresh_token, expires_at: t + o.tokens.expires_in * 1000 });
   setStatus(o.assistantId, id, "connected", null);
@@ -88,11 +102,24 @@ export function setStatus(assistantId: string, id: string, status: ConnectionSta
   if (c.status !== status)
     db().prepare("UPDATE connections SET status = ?, status_reason = ?, status_changed_at = ?, updated_at = ? WHERE id = ?").run(status, reason, t, t, id);
   const key = `connection:${id}`;
+  const sheets = c.purpose === "sheets";
   if (status === "connected") resolveAlert(key);
   else if (status === "needs_reconnect")
-    raiseAlert({ assistantId, connectionId: id, kind: "needs_reconnect", dedupeKey: key, message: `${c.label} needs to be connected again. Until then the assistant can't check or book appointments.` });
+    raiseAlert({
+      assistantId,
+      connectionId: id,
+      kind: "needs_reconnect",
+      dedupeKey: key,
+      message: `${c.label} needs to be connected again. Until then the assistant can't ${sheets ? "look up or change your sheet records" : "check or book appointments"}.`,
+    });
   else if (status === "unreachable")
-    raiseAlert({ assistantId, connectionId: id, kind: "connection_down", dedupeKey: key, message: `${c.label} isn't responding. The assistant offers a callback instead of booking until it's back.` });
+    raiseAlert({
+      assistantId,
+      connectionId: id,
+      kind: "connection_down",
+      dedupeKey: key,
+      message: `${c.label} isn't responding. The assistant offers ${sheets ? "to pass questions to the team" : "a callback instead of booking"} until it's back.`,
+    });
 }
 
 /** Records the outcome of a call; repeated failures take the connection's tools out of turns. */

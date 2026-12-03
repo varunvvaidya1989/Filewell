@@ -41,9 +41,11 @@ export interface ToolMeta {
   endsTurn?: boolean;
 }
 
+export type IdentityVia = "whatsapp" | "otp" | "booking_ref" | "record_ref";
+
 export interface VerifiedIdentity {
   phone: string;
-  via: "whatsapp" | "otp" | "booking_ref";
+  via: IdentityVia;
 }
 
 export interface ToolContext {
@@ -75,8 +77,12 @@ export type ToolErrorCode =
   | "denied";
 
 export type ToolFailure = { ok: false; code: ToolErrorCode; message: string; retryable?: boolean };
-/** `text` is a short plain rendering used by the output check and the leak detector's allowed text. */
-export type ToolSuccess = { ok: true; data: unknown; text: string };
+/**
+ * `text` is a short plain rendering used by the output check and the leak detector's allowed text.
+ * `customerText` is text a customer could have written (Sheets columns the assistant may change): it
+ * backs up the reply for the output check, but never widens what the leak detector allows (§6.3).
+ */
+export type ToolSuccess = { ok: true; data: unknown; text: string; customerText?: string };
 export type ToolOutcome = ToolSuccess | ToolFailure;
 
 export interface ConfirmCard {
@@ -128,13 +134,15 @@ export type ToolEventStatus = "ok" | "error" | "denied" | "timeout" | "needs_con
 export type AgentEvent =
   | { type: "tool_call"; id: string; tool: string; title: string; kind: ToolKind; input?: unknown }
   | { type: "tool_result"; id: string; tool: string; status: ToolEventStatus; summary?: string; output?: unknown }
-  | { type: "identity_request"; method: "otp" | "booking_ref"; reason: string };
+  | { type: "identity_request"; method: "otp" | "booking_ref" | "record_ref"; reason: string };
 
 /** Mutable state of one agentic turn, shared by the loop, the policy layer and chat.ts. */
 export interface TurnState {
   turnId: string;
   /** Text of tool results this turn: allowed text for the leak detector, evidence for the output check. */
   evidence: string[];
+  /** Customer-writable tool text: evidence for the output check only (never allowed text for the leak detector). */
+  customerEvidence?: string[];
   activity: ToolActivity[];
   /** A write proposed this turn and waiting for the customer. */
   proposed: ConfirmCard | null;

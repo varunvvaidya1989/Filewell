@@ -222,6 +222,8 @@ CREATE TABLE IF NOT EXISTS connections (
   id TEXT PRIMARY KEY,
   assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
   provider TEXT NOT NULL,
+  -- What the sign-in is for: 'calendar' (scheduler) or 'sheets' (records, drive.file only).
+  purpose TEXT NOT NULL DEFAULT 'calendar',
   label TEXT NOT NULL DEFAULT '',
   account_label TEXT,
   scopes TEXT NOT NULL DEFAULT '',
@@ -243,6 +245,7 @@ CREATE TABLE IF NOT EXISTS oauth_states (
   assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
   user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
   connect_link_id TEXT,
+  purpose TEXT NOT NULL DEFAULT 'calendar',
   verifier_enc TEXT NOT NULL,
   return_to TEXT NOT NULL DEFAULT '',
   expires_at INTEGER NOT NULL
@@ -392,6 +395,32 @@ CREATE TABLE IF NOT EXISTS jobs (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS jobs_due ON jobs(status, run_at);
+-- Phase 3: a Google Sheets tab the assistant can look up (and, if allowed, add to or update).
+-- Column names are the sheet's headings; columns_json says what the assistant may see or change.
+CREATE TABLE IF NOT EXISTS sheet_mappings (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+  spreadsheet_id TEXT NOT NULL,
+  spreadsheet_title TEXT NOT NULL DEFAULT '',
+  sheet_title TEXT NOT NULL,
+  header_row INTEGER NOT NULL DEFAULT 1,
+  record_noun TEXT NOT NULL DEFAULT 'record',
+  key_column TEXT,
+  identity_column TEXT,
+  ref_column TEXT,
+  columns_json TEXT NOT NULL,
+  header_fingerprint TEXT NOT NULL,
+  allow_add INTEGER NOT NULL DEFAULT 0,
+  allow_update INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  status_reason TEXT,
+  last_validated_at INTEGER,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sheet_mappings_a ON sheet_mappings(assistant_id);
 `;
 
 export function db(): Database.Database {
@@ -501,6 +530,12 @@ function migrate(conn: Database.Database) {
   const acols = new Set((conn.prepare("PRAGMA table_info(owner_alerts)").all() as { name: string }[]).map((c) => c.name));
   // Alerts about a connection (calendar disconnected, sync failed).
   if (!acols.has("connection_id")) conn.exec("ALTER TABLE owner_alerts ADD COLUMN connection_id TEXT");
+
+  // Phase 3: a Google sign-in is for the calendar or for Sheets (separate grants, separate scopes).
+  for (const table of ["connections", "oauth_states"]) {
+    const c = new Set((conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((x) => x.name));
+    if (!c.has("purpose")) conn.exec(`ALTER TABLE ${table} ADD COLUMN purpose TEXT NOT NULL DEFAULT 'calendar'`);
+  }
 
   // Versioned steps for anything beyond adding a column.
   const version = conn.pragma("user_version", { simple: true }) as number;
@@ -623,7 +658,7 @@ export type Conversation = {
   last_agent_at: number | null;
   /** Verified customer phone (digits only); WhatsApp conversations use the sender number. */
   verified_phone: string | null;
-  verified_via: "whatsapp" | "otp" | "booking_ref" | null;
+  verified_via: "whatsapp" | "otp" | "booking_ref" | "record_ref" | null;
   /** When the customer accepted the privacy notice. */
   consent_at: number | null;
   created_at: number;
@@ -683,10 +718,13 @@ export type SavedPrompt = { id: string; user_id: string; title: string; content:
 
 export type ConnectionStatus = "connected" | "needs_review" | "degraded" | "needs_reconnect" | "unreachable" | "disabled";
 
+export type ConnectionPurpose = "calendar" | "sheets";
+
 export type Connection = {
   id: string;
   assistant_id: string;
   provider: "google";
+  purpose: ConnectionPurpose;
   label: string;
   /** The signed-in account, shown to the owner (e.g. the Google email). */
   account_label: string | null;
@@ -805,6 +843,52 @@ export type Booking = {
   created_at: number;
   updated_at: number;
   cancelled_at: number | null;
+};
+
+export type SheetColumnAccess = "rw" | "ro" | "hidden";
+export type SheetColumnType = "text" | "number" | "date" | "phone" | "enum";
+
+export type SheetColumn = {
+  /** The heading in the sheet, exactly. */
+  header: string;
+  /** Model-facing field name, derived from the heading (snake_case, unique in the mapping). */
+  field: string;
+  /** rw: the assistant may read it and (with add/update on) write it; ro: read only; hidden: never leaves Filewell. */
+  access: SheetColumnAccess;
+  type: SheetColumnType;
+  enum?: string[];
+  description?: string;
+  /** Needed when adding a row. */
+  required?: boolean;
+};
+
+export type SheetMapping = {
+  id: string;
+  assistant_id: string;
+  connection_id: string;
+  spreadsheet_id: string;
+  spreadsheet_title: string;
+  sheet_title: string;
+  header_row: number;
+  /** What a row is called in tool names and descriptions: 'order', 'student'. */
+  record_noun: string;
+  /** Heading of the unique id column (e.g. 'Order ID'). */
+  key_column: string | null;
+  /** Heading of the customer's phone column: every tool is then scoped to the verified phone. */
+  identity_column: string | null;
+  /** Heading of the column Filewell writes its confirmation id into (idempotent adds). */
+  ref_column: string | null;
+  columns_json: string;
+  /** sha256 of the heading row when the owner approved the mapping; a change takes the tools offline. */
+  header_fingerprint: string;
+  allow_add: number;
+  allow_update: number;
+  status: "active" | "needs_review";
+  status_reason: string | null;
+  last_validated_at: number | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
 };
 
 export type Job = {

@@ -5,6 +5,8 @@ import { accessToken, ConnectionError } from "@/lib/connections";
 import { expireHolds, getBooking, releaseHold, syncBooking, type SyncOp } from "@/lib/agent/providers/scheduler/bookings";
 import { CalendarError, listCalendars } from "@/lib/agent/providers/scheduler/google-calendar";
 import { runDraft } from "@/lib/agent/providers/scheduler/draft";
+import { readHeader, SheetsError } from "@/lib/agent/providers/sheets/google-sheets";
+import { headerFingerprint, listMappings, setMappingStatus } from "@/lib/agent/providers/sheets/mapping";
 import { enqueue, type JobKind } from "./queue";
 
 /** What each job kind does. A handler that throws is retried with backoff (see queue.fail). */
@@ -61,9 +63,10 @@ export const HANDLERS: Record<JobKind, Handler> = {
         try {
           // A token refresh when due, then a cheap call; both record the outcome on the connection.
           await accessToken(c.assistant_id, c.id);
-          await listCalendars({ assistantId: c.assistant_id, connectionId: c.id });
+          if (c.purpose === "sheets") await checkSheets(c);
+          else await listCalendars({ assistantId: c.assistant_id, connectionId: c.id });
         } catch (e) {
-          if (!(e instanceof ConnectionError) && !(e instanceof CalendarError)) throw e;
+          if (!(e instanceof ConnectionError) && !(e instanceof CalendarError) && !(e instanceof SheetsError)) throw e;
         }
       }
       return { again: now() + HEALTH_EVERY_MS };
@@ -83,6 +86,26 @@ export const HANDLERS: Record<JobKind, Handler> = {
     },
   },
 };
+
+/**
+ * Sheets: each mapped tab must still open and have the headings the owner approved. A change takes
+ * that sheet's tools offline (owner alert) until the owner saves the mapping again.
+ */
+async function checkSheets(c: Connection) {
+  for (const m of listMappings(c.assistant_id)) {
+    if (m.connection_id !== c.id || m.status !== "active") continue;
+    try {
+      const headers = await readHeader({ assistantId: c.assistant_id, connectionId: c.id }, m.spreadsheet_id, m.sheet_title, m.header_row);
+      if (headerFingerprint(headers) !== m.header_fingerprint) setMappingStatus(m, "needs_review", "its column headings changed");
+      else db().prepare("UPDATE sheet_mappings SET last_validated_at = ? WHERE id = ?").run(now(), m.id);
+    } catch (e) {
+      if (!(e instanceof SheetsError)) throw e;
+      if (e.status === 403 || e.status === 404 || e.status === 400) setMappingStatus(m, "needs_review", "the spreadsheet or tab can't be opened (deleted, renamed or no longer shared)");
+      // Anything else (Google down, token) is counted on the connection by the API call itself.
+      else if (e.status === 401) return;
+    }
+  }
+}
 
 /**
  * Makes sure recurring work exists (runs every minute from the runner): a health check per Google

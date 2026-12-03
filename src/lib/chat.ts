@@ -27,7 +27,7 @@ import { resolvePending, withdraw, type Resolution } from "./agent/confirm";
 import { cardText } from "./agent/confirm-card";
 import { runAgentLoop } from "./agent/loop";
 import { turnContext } from "./agent/prompt";
-import { TurnBlocked, type AgentEvent, type Channel, type ConfirmCard, type ToolActivity, type ToolContext, type TurnState } from "./agent/types";
+import { TurnBlocked, type AgentEvent, type Channel, type ConfirmCard, type IdentityVia, type ToolActivity, type ToolContext, type TurnState } from "./agent/types";
 
 export type StreamEvent =
   | { type: "meta"; conversationId: string; sources: Pick<Source, "documentId" | "title" | "content">[]; demo: boolean }
@@ -295,7 +295,7 @@ export function runChatTurn(opts: {
             };
             turn = t;
             const identity = conversation.verified_phone
-              ? { phone: conversation.verified_phone, via: (conversation.verified_via || "whatsapp") as "whatsapp" | "otp" | "booking_ref" }
+              ? { phone: conversation.verified_phone, via: (conversation.verified_via || "whatsapp") as IdentityVia }
               : null;
             const ctxBase: Omit<ToolContext, "signal"> = {
               assistant,
@@ -460,7 +460,7 @@ export function runChatTurn(opts: {
             // Guardrail 4: review the finished reply. WhatsApp only sends replies after this,
             // and the widget swaps a failed reply for the refusal.
             if (guardOn && full.trim()) {
-              const sourcesText = [...sources.map((s, i) => `[${i + 1}] ${s.title}\n${s.content}`), ...(turn?.evidence || [])].join("\n\n");
+              const sourcesText = [...sources.map((s, i) => `[${i + 1}] ${s.title}\n${s.content}`), ...(turn?.evidence || []), ...(turn?.customerEvidence || [])].join("\n\n");
               const checked = await checkOutput(guardCtx, userText, full, sourcesText, history, abort.signal).catch((e) => {
                 if (!abort.signal.aborted) console.error("[guard:output]", e);
                 return null;

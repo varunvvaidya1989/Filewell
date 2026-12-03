@@ -3,7 +3,7 @@ import { dynamicTool } from "ai";
 import { db } from "@/lib/db";
 import { audit, callsInConversation } from "./audit";
 import { propose } from "./confirm";
-import { TurnBlocked, type ToolContext, type ToolEventStatus, type ToolFailure, type ToolMeta, type ToolOutcome, type ToolProvider, type TurnState } from "./types";
+import { TurnBlocked, type IdentityVia, type ToolContext, type ToolEventStatus, type ToolFailure, type ToolMeta, type ToolOutcome, type ToolProvider, type TurnState } from "./types";
 
 /**
  * The only way a tool runs. Every safety rule lives here, so providers stay simple:
@@ -78,7 +78,7 @@ function verifiedIdentity(conversationId: string): ToolContext["identity"] {
   const row = db().prepare("SELECT verified_phone, verified_via FROM conversations WHERE id = ?").get(conversationId) as
     | { verified_phone: string | null; verified_via: string | null }
     | undefined;
-  return row?.verified_phone ? { phone: row.verified_phone, via: (row.verified_via || "whatsapp") as "whatsapp" | "otp" | "booking_ref" } : null;
+  return row?.verified_phone ? { phone: row.verified_phone, via: (row.verified_via || "whatsapp") as IdentityVia } : null;
 }
 
 /** Input shape the model sees: identity-bound fields are removed. */
@@ -139,7 +139,7 @@ export async function runTool(
   // 4. Identity. A tool earlier in this turn may have verified the customer (verify_booking), so look again.
   if (!ctx.identity) ctx = { ...ctx, identity: verifiedIdentity(ctx.conversation.id) };
   if (meta.needsIdentity === "customer" && !ctx.identity) {
-    turn.emit({ type: "identity_request", method: "booking_ref", reason: meta.title });
+    turn.emit({ type: "identity_request", method: meta.provider === "sheets" ? "record_ref" : "booking_ref", reason: meta.title });
     return fail({ ok: false, code: "identity_required", message: "The customer's identity must be verified first. Ask them to verify before trying again." }, "denied", "denied", input);
   }
   for (const b of meta.identityBindings || []) if (ctx.identity) input[b.field] = ctx.identity.phone;
@@ -185,6 +185,7 @@ export async function runTool(
     turn.evidence.push(`[tool:${meta.name}] ${String(sanitize(outcome.text))}`);
     turn.onEvidence?.();
   }
+  if (outcome.customerText) (turn.customerEvidence ??= []).push(`[tool:${meta.name}] ${String(sanitize(outcome.customerText))}`);
   if (meta.endsTurn) {
     turn.ended = true;
     if (meta.key === "builtin.request_human" && ctx.channel === "whatsapp") turn.handoff = true;

@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { db, now, type Booking, type SchedResource } from "@/lib/db";
 import { newId } from "@/lib/ids";
-import { getConnection, usable } from "@/lib/connections";
+import { getConnectionFor, usable } from "@/lib/connections";
 import { raiseAlert, resolveAlert } from "@/lib/alerts";
 import { cancelJob, enqueue } from "@/lib/jobs/queue";
 import { findSlots, type Interval, type Slot } from "./availability";
@@ -49,7 +49,7 @@ export function readableResources(cfg: SchedulerConfig, ids: string[]): SchedRes
     if (!ids.includes(r.id)) return false;
     if (r.calendar_source === "filewell") return true;
     if (!r.connection_id || !r.calendar_id) return false;
-    const c = getConnection(r.assistant_id, r.connection_id);
+    const c = getConnectionFor(r.assistant_id, r.connection_id, "calendar");
     return Boolean(c && usable(c.status));
   });
 }

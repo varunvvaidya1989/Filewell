@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db, now, type SchedException, type SchedHours, type SchedResource, type SchedService } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { HttpError } from "@/lib/api";
-import { getConnection, listConnections } from "@/lib/connections";
+import { getConnectionFor, listConnections } from "@/lib/connections";
 import { openAlerts } from "@/lib/alerts";
 import { getSettings } from "@/lib/agent/providers/scheduler/store";
 import { hhmm, isLocalDate, parseHhmm } from "@/lib/agent/providers/scheduler/time";
@@ -30,7 +30,7 @@ export function schedulerSetup(assistantId: string) {
       close: hhmm(h.close_min),
     })),
     exceptions: conn.prepare("SELECT * FROM sched_exceptions WHERE assistant_id = ? ORDER BY date_from").all(assistantId) as SchedException[],
-    connections: listConnections(assistantId),
+    connections: listConnections(assistantId, "calendar"),
     draft: draft ? { ...draft, draft: JSON.parse(draft.draft_json) as unknown, draft_json: undefined } : null,
     alerts: openAlerts(assistantId),
   };
@@ -119,7 +119,7 @@ export function saveSetup(assistantId: string, input: SetupInput) {
   for (const r of input.resources) {
     if (r.calendar_source !== "google") continue;
     // Tenant check: the connection must belong to this assistant.
-    if (!r.connection_id || !getConnection(assistantId, r.connection_id)) throw new HttpError(400, `Choose a connected Google account for ${r.name}`);
+    if (!r.connection_id || !getConnectionFor(assistantId, r.connection_id, "calendar")) throw new HttpError(400, `Choose a connected Google account for ${r.name}`);
     if (!r.calendar_id) throw new HttpError(400, `Choose a calendar for ${r.name}`);
   }
   for (const h of input.hours) if (parseHhmm(h.close)! <= parseHhmm(h.open)!) throw new HttpError(400, "Closing time must be after opening time");

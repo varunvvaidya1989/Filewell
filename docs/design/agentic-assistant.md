@@ -1126,6 +1126,18 @@ To make the model injectable, `agent/loop.ts` gets its model from `agentModel()`
 
 **Evals:** "Is my order #1042 ready?" → `find_row`. "Update my address" → an `update_row` proposal only after verification, with the card showing the new address.
 
+**As built (December 2026), where it differs from the plan above:**
+- **A separate Google sign-in for Sheets.** `connections.purpose` is `calendar` or `sheets`. A Sheets sign-in asks only for `openid email drive.file`, so a Sheets-only business never grants Calendar scopes and isn't held up by Google's verification. The same Google account used for both is two connections with two grants. Calendar code only accepts `calendar` connections (`getConnectionFor`), and Sheets code only accepts `sheets` connections. Start: `GET /api/assistants/[id]/connections/google?purpose=sheets`.
+- **Picker token:** `GET …/connections/google/picker-token` returns the drive.file access token only to the person who made that Sheets connection (`created_by`), so a teammate can't browse someone else's Drive. A calendar token never goes to the browser. The Picker needs `GOOGLE_PICKER_API_KEY` and `GOOGLE_PROJECT_NUMBER`. **Not built:** a connect link for Sheets, so a client who owns the Google account must sign in and pick the file themselves (with `manage`).
+- **Tools per mapping:** `find_<noun>`, plus `verify_<noun>` (website and playground, when there is an id column and a phone column), `add_<noun>` (needs `allow_add`, a ref column and at least one fill-in column), and `update_<noun>` (needs `allow_update`, an id column and a phone column). Keys are `sheets.<mappingId>.find_row|verify|add_row|update_row`. Two sheets with the same noun get `find_order` and `find_order_2`.
+- **Web identity for Sheets:** `verify_<noun>` (the row's id plus the phone on that row) sets `verified_via='record_ref'`, the same pattern as `verify_booking`. A wrong id and a wrong phone give the same answer.
+- **A heading change takes the mapping offline, not the connection.** `sheet_mappings.status` is `active` or `needs_review`. A changed fingerprint, or a 403/404/400 on the file or tab, sets `needs_review` and raises a `sheet_review` owner alert. This is found at tool time and by the 15-minute `health_check`. The connection stays up, because other mappings on it may be fine. Saving the mapping again re-approves the headings.
+- **Evidence split:** `ToolSuccess.customerText` and `TurnState.customerEvidence` carry text from `rw` columns. It goes to the output check only, never to the leak detector's allowed text. Commit results name the columns that changed, not their values.
+- **Writes:** `valueInputOption=RAW`, so `=…` typed by a customer stays text. Invisible characters are stripped on the way in as well as out. The phone column gets `+<number>` and the ref column gets the confirmation id. An update finds the row again at commit time by id plus the phone stored when the card was made, and changes only those cells (`values:batchUpdate`). Playground commits are dry runs.
+- **Find without a phone column** needs a key or a query, so the whole sheet can't be dumped. At most 10 records are returned, and each cell is capped at 500 characters.
+- **Limits:** 5 mapped sheets per assistant, 30 mapped columns, and 5,000 rows read per lookup.
+- **Known gap:** if an append times out after Google wrote the row, the commit is reported as failed. A later fresh proposal has a new confirmation id, so it could add a second row. (A retry of the *same* confirmation is safe.)
+
 ### Phase 4: MCP and health checks
 
 **Add:**

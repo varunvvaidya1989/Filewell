@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import { fixedHostFetch, NetError } from "@/lib/net";
 
 /**
- * Google OAuth (authorization code + PKCE, offline access) for the scheduler's calendar connection.
+ * Google OAuth (authorization code + PKCE, offline access) for the scheduler's calendar connection
+ * and for Sheets records. The two are separate sign-ins with separate grants (`purpose`).
  * One fixed redirect URI for every assistant: register `${APP_URL}/api/connections/google/callback`
  * in the Google Cloud console. The assistant is found from the single-use `state`.
  *
@@ -12,17 +13,26 @@ import { fixedHostFetch, NetError } from "@/lib/net";
  *  - calendar.freebusy: availability without reading event details.
  *  - calendar.events: write bookings as events, and read start/end/summary for the setup draft.
  * While the consent screen is in "Testing", Google expires refresh tokens after 7 days.
+ *
+ * Sheets asks only for drive.file: Filewell can open just the spreadsheets the owner picks in the
+ * Google Picker. Google classes it as non-sensitive, so it needs no app verification, and a business
+ * that only uses Sheets never grants calendar access.
  */
 
-export const GOOGLE_SCOPES = [
-  "openid",
-  "email",
-  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  "https://www.googleapis.com/auth/calendar.freebusy",
-  "https://www.googleapis.com/auth/calendar.events",
-];
+export type GooglePurpose = "calendar" | "sheets";
 
-export const GOOGLE_HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "accounts.google.com"];
+export const GOOGLE_SCOPES: Record<GooglePurpose, string[]> = {
+  calendar: [
+    "openid",
+    "email",
+    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    "https://www.googleapis.com/auth/calendar.freebusy",
+    "https://www.googleapis.com/auth/calendar.events",
+  ],
+  sheets: ["openid", "email", "https://www.googleapis.com/auth/drive.file"],
+};
+
+export const GOOGLE_HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "accounts.google.com", "sheets.googleapis.com"];
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -33,13 +43,19 @@ export function pkcePair(): { verifier: string; challenge: string } {
   return { verifier, challenge: crypto.createHash("sha256").update(verifier).digest("base64url") };
 }
 
-export function googleAuthUrl(state: string, challenge: string, loginHint?: string): string {
+/** Google Picker (browser) settings: an API key restricted to the Picker API and the Cloud project number. */
+export const pickerConfig = () =>
+  process.env.GOOGLE_PICKER_API_KEY && process.env.GOOGLE_PROJECT_NUMBER
+    ? { apiKey: process.env.GOOGLE_PICKER_API_KEY, appId: process.env.GOOGLE_PROJECT_NUMBER, clientId: process.env.GOOGLE_CLIENT_ID || "" }
+    : null;
+
+export function googleAuthUrl(state: string, challenge: string, purpose: GooglePurpose = "calendar", loginHint?: string): string {
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.search = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID || "",
     redirect_uri: googleRedirectUri(),
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    scope: GOOGLE_SCOPES[purpose].join(" "),
     access_type: "offline",
     // Always ask, so Google returns a refresh token even on a reconnect.
     prompt: "consent",
