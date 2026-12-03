@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, LegalPage } from "@/components/LegalPage";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How HelpHai collects, uses, shares and protects personal data, including data from Google APIs.",
+  description: "How HelpHai collects, uses, shares and protects personal data, including Google user data received through Google APIs.",
 };
 export const dynamic = "force-static";
 
@@ -62,53 +62,115 @@ export default function PrivacyPage() {
       </ul>
       <p>We do <strong>not</strong> sell personal data, use it for advertising, or use your or your customers&rsquo; content to train AI models.</p>
 
-      <h2 id="google">4. Data from Google</h2>
-      <p>HelpHai uses Google in three separate, optional ways. Each asks only for the access it needs, and you approve it on Google&rsquo;s own screen.</p>
-      <h3>Sign in with Google</h3>
+      <h2 id="google">4. Google user data</h2>
+      <p>
+        This section explains how HelpHai accesses, uses, stores, shares, protects, retains and deletes data it receives from Google
+        (&ldquo;Google user data&rdquo;). HelpHai uses Google in three separate, optional ways. Each asks only for the access it needs, and
+        you approve it on Google&rsquo;s own consent screen.
+      </p>
+
+      <h3>4.1 Data accessed</h3>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm [&_td]:border [&_td]:border-slate-200 [&_td]:p-2.5 [&_td]:align-top [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-50 [&_th]:p-2.5">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Google permission (scope)</th>
+              <th>Google user data we access</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sign in with Google</td>
+              <td><code>openid</code>, <code>email</code>, <code>profile</code></td>
+              <td>Your name, email address and Google account id. Nothing else: no Gmail, Drive, Calendar or contacts.</td>
+            </tr>
+            <tr>
+              <td>Google Calendar (appointment booking)</td>
+              <td>
+                <code>calendar.calendarlist.readonly</code>, <code>calendar.freebusy</code>, <code>calendar.events</code>
+              </td>
+              <td>
+                The list of your calendars (names and ids); free and busy times on the calendars you choose; the events HelpHai creates
+                for bookings; and, only when you click &ldquo;Draft my setup&rdquo;, the start and end times and titles of events from the
+                last 8 weeks on the calendars you pick. Your Google email address.
+              </td>
+            </tr>
+            <tr>
+              <td>Google Sheets (records)</td>
+              <td><code>drive.file</code></td>
+              <td>
+                Only the spreadsheets you choose in Google&rsquo;s file picker: their column headings and rows. HelpHai cannot see any other
+                file in your Google Drive. Your Google email address.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.2 How we use Google user data</h3>
       <ul>
-        <li><strong>Access:</strong> <code>openid</code>, <code>email</code>, <code>profile</code>.</li>
-        <li><strong>What we receive and keep:</strong> your name, email address and Google account id.</li>
-        <li><strong>Why:</strong> to create your HelpHai account and sign you in. We get no access to your Gmail, Drive, Calendar or contacts.</li>
+        <li><strong>Sign-in data</strong> is used only to create your HelpHai account, sign you in and show your name in the dashboard.</li>
+        <li>
+          <strong>Calendar data</strong> is used only to: let you choose which calendar belongs to which staff member or room; work out
+          which times are free so the assistant offers only real openings (calculated by our code, not guessed by AI); create, move or
+          cancel the booking events your customers confirm; and, when you click &ldquo;Draft my setup&rdquo;, suggest your services and
+          opening hours from your recent events.
+        </li>
+        <li>
+          <strong>Sheets data</strong> is used only to let your assistant find, check, add or update the records you set it up to handle
+          (for example, looking up an order status or adding a new enquiry), using the columns you chose.
+        </li>
+        <li>
+          We use Google user data only to provide and improve these user-facing features. We do <strong>not</strong> use it for advertising,
+          we do not sell it, we do not use it to determine credit-worthiness or for lending, and we do not use it to develop, improve or
+          train generalised AI or machine-learning models.
+        </li>
       </ul>
-      <h3>Google Calendar (appointment booking)</h3>
-      <p>A business connects its own Google account to one assistant, from its dashboard or through a one-time link from its agency.</p>
-      <ul>
-        <li><strong>Access:</strong> list your calendars (<code>calendar.calendarlist.readonly</code>), check free and busy times (<code>calendar.freebusy</code>), and create, update and delete events (<code>calendar.events</code>).</li>
-        <li><strong>How it&rsquo;s used:</strong> to let you choose which calendars belong to which staff member or room; to work out free times so the assistant only offers slots that are really free (the times are calculated by our code, not guessed by AI); to add, move or cancel booking events; and, only when you click &ldquo;Draft my setup&rdquo; in the booking settings, to read the times and titles of the last 8 weeks of events on the calendars you pick, so we can suggest your services and opening hours.</li>
-        <li><strong>What we store:</strong> the encrypted access tokens, your Google email, the calendar ids you map, and the bookings made through HelpHai (with their event ids). We don&rsquo;t keep copies of your other calendar events.</li>
-      </ul>
-      <h3>Google Sheets (records)</h3>
-      <ul>
-        <li><strong>Access:</strong> <code>drive.file</code> only, which lets HelpHai open just the spreadsheets you pick in Google&rsquo;s file picker. We can&rsquo;t see any other file in your Drive.</li>
-        <li><strong>How it&rsquo;s used:</strong> to read the column headings and rows of the sheet you chose, so the assistant can find, check, add or update records the way you set up (for example, look up an order or add a new enquiry).</li>
-        <li><strong>What we store:</strong> the encrypted access tokens, your Google email, the spreadsheet id, your column settings, and a log of the rows HelpHai added or changed.</li>
-      </ul>
-      <h3>How Google user data is shared</h3>
+
+      <h3>4.3 How we share Google user data</h3>
       <ul>
         <li>
-          <strong>With AI model providers, only to do the task you asked for:</strong> when the assistant answers a customer, the relevant
-          free times or sheet rows are included in the request to the AI model; when you use &ldquo;Draft my setup&rdquo;, the event
-          times and titles are sent to the AI model to write the suggestion. See section 5.
+          <strong>AI model providers, only to complete the task you asked for:</strong> when the assistant answers a customer, the relevant
+          free times or sheet rows are included in the request to the AI model (sent through Vercel&rsquo;s AI Gateway to a provider such as
+          Anthropic, OpenAI or Google); when you click &ldquo;Draft my setup&rdquo;, event times and titles are sent to the AI model to write
+          the suggestion. They process it only to return a response.
         </li>
-        <li><strong>With our hosting provider</strong> (Fly.io), which stores the encrypted data.</li>
-        <li>We do not share Google user data with anyone else, except if required by law, and we never sell it or use it for advertising.</li>
-        <li>No person at HelpHai reads your Google data unless you ask us to for support, it is needed for security (such as investigating abuse), or the law requires it.</li>
+        <li><strong>Our hosting provider, Fly.io</strong> (servers in Mumbai, India), which stores HelpHai&rsquo;s database.</li>
+        <li>
+          <strong>The business that owns the assistant</strong> and the people it gives access to can see bookings and records the assistant
+          made.
+        </li>
+        <li><strong>Authorities</strong>, only if the law requires it.</li>
+        <li>We do not share, transfer or sell Google user data to anyone else, including data brokers or advertisers.</li>
       </ul>
+
+      <h3>4.4 How we store and protect Google user data</h3>
+      <ul>
+        <li>Google access and refresh tokens are encrypted at rest with AES-256-GCM, each bound to the one assistant it belongs to. Refresh tokens never leave our servers; the only exception for access tokens is that, when you open Google&rsquo;s file picker to choose a spreadsheet, a short-lived access token is passed to your own browser so the picker can show your files.</li>
+        <li>All data is sent over HTTPS and stored in our database on Fly.io servers in India.</li>
+        <li>We store only what the features above need: tokens, your Google email, the calendar ids and spreadsheet ids you choose, your column settings, and the bookings and record changes HelpHai made. We do not keep copies of your other calendar events or sheet rows.</li>
+        <li>Only the assistant&rsquo;s owner and people they give access to can use a connection. No person at HelpHai reads your Google user data unless you ask us to for support, it is needed for security (such as investigating abuse), or the law requires it.</li>
+      </ul>
+
+      <h3>4.5 How long we keep Google user data, and how to delete it</h3>
+      <ul>
+        <li><strong>Disconnect</strong> a calendar or sheet in the assistant&rsquo;s settings: we delete its tokens immediately and ask Google to revoke them.</li>
+        <li><strong>Revoke</strong> HelpHai at any time from your Google account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>; HelpHai then can&rsquo;t access your data any more.</li>
+        <li><strong>Delete an assistant</strong> to delete its connections, bookings and record history.</li>
+        <li><strong>Sign-in data</strong> (name, email, Google account id) is kept while your account exists and deleted when the account is deleted.</li>
+        <li><strong>Ask us</strong> at {mail} to delete your account or any Google user data; we do it within 30 days.</li>
+        <li>Events HelpHai created stay in your Google Calendar, and rows it wrote stay in your sheet, because they are yours; you can delete them in Google.</li>
+      </ul>
+
+      <h3>4.6 Limited Use</h3>
       <p>
         <strong>
           HelpHai&rsquo;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
           <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including
           the Limited Use requirements.
-        </strong>{" "}
-        We do not use Google user data to develop, improve or train generalised AI or machine-learning models.
+        </strong>
       </p>
-      <h3>Removing Google access</h3>
-      <ul>
-        <li>Disconnect a calendar or sheet in the assistant&rsquo;s settings. We delete the stored tokens straight away and ask Google to revoke them.</li>
-        <li>You can also remove HelpHai at any time from your Google account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-        <li>Events HelpHai created stay in your calendar, and rows it wrote stay in your sheet, because they are yours; you can delete them in Google.</li>
-        <li>To delete everything else we hold from Google, delete the assistant or ask us at {mail}.</li>
-      </ul>
 
       <h2>5. AI processing</h2>
       <p>
