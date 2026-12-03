@@ -1157,6 +1157,28 @@ To make the model injectable, `agent/loop.ts` gets its model from `agentModel()`
 - `mcp-heuristics.test.ts`: warnings for "ignore previous", "always call", URLs.
 - `go-live.test.ts`: the gate logic.
 
+**As built, first piece (Shopify Storefront preset):**
+- No sign-in and no `@ai-sdk/mcp`: every Shopify store serves public MCP servers, so `lib/mcp/client.ts` is a small JSON-RPC client (initialize, tools/list, tools/call; JSON or SSE replies) over `guardedFetch` (https only, DNS-pinned public addresses, no redirects, capped replies). The owner enters the exact store address shoppers see.
+- Two endpoints: `/api/ucp/mcp` (Universal Commerce Protocol: `search_catalog`, `get_product`) and `/api/mcp` (`search_shop_policies_and_faqs`, optional). UCP calls carry `meta.ucp-agent.profile`; Filewell serves its profile at `/ucp/agent-profile.json` (catalog capabilities only, no payment handlers). In local development, Shopify's public test profile is used.
+- The model never sees Shopify's tools, whose schemas are large and carry no annotations. It gets four Filewell tools with fixed descriptions and small zod schemas: `search_products`, `get_product`, `store_policies`, `checkout_link`. All are reads at low risk. Results are trimmed: prices are converted from minor units, description HTML is stripped, at most 5 products and 10 variants, about 4 KB for a search instead of about 24 KB per product. `checkout_link` builds a Shopify cart permalink in code, and the customer pays on the store's own checkout. Cart writes, checkout, `complete_checkout`, `get_order` and `ask_business` are never called.
+- Connections: `provider='mcp'`, `purpose='mcp'`, `preset='shopify_storefront'`, `config_json` `{shop, country, currency}`; one store per assistant. `tool_snapshots` holds the approved fingerprints (sha256 of the name, description, schema and annotations) of only the tools Filewell calls.
+- Drift: the 15-minute `health_check` lists the tools again. A changed or missing used tool → `needs_review`, a `tools_changed` alert, and the tools go off. Changes to tools Filewell doesn't call are ignored. "Check again" runs a live test search, then approves. Server faults (network, 5xx, 429) count towards `unreachable` as for Google.
+- Owner UI: an Integrations tab. Plan gate: agentic plans.
+- Presets share `providers/mcp/preset.ts` (a `Preset` has required and optional server tools, Filewell tools, `serverTools` for health, and `execute`/`prepare`/`commit`). `checkMcp` is the one health check: a 401 or 403 → `needs_reconnect`, drift → `needs_review`.
+
+**As built, second piece (Razorpay payment links):**
+- Razorpay's hosted MCP server (`https://mcp.razorpay.com/mcp`) with the owner's API key as HTTP Basic, confirmed by probing. Its OAuth (DCR + PKCE) only grants `read_only`, which can't create links. The key is stored encrypted (`writeSecrets`), the UI shows only a hint (`rzp_test_…1234`), and test or live mode comes from the key prefix.
+- Tools:
+  - `payment_link`: write, high risk, always confirmed. The card shows the amount in ₹, what it's for and the expiry. An owner limit (default ₹50,000) is checked in `prepare`.
+  - `payment_status`: read. It covers only the `payment_links` rows of this conversation, refreshed via `fetch_payment_link`, so a customer can't look up another customer's payment.
+- Commit sends amounts in paise and `reference_id = fw_<confirmation id>`. A retry finds the local row; a lost reply is recovered with `fetch_all_payment_links` by reference. There's no Razorpay SMS or email (the assistant shares the link), and the verified WhatsApp number is passed as `customer_contact`.
+- Playground: a test key makes real test links; a live key is a dry run.
+- Refunds, captures, payouts, orders and QR codes are never offered. Tool drift is watched only for the three tools used.
+- Tests: `razorpay.test.ts` (fake server with Basic auth).
+
+- Not yet: the generic owner-supplied MCP wizard (OAuth, annotation-based kinds, review heuristics), the other presets, and the go-live gate.
+- Tests: `shopify-storefront.test.ts` (fake store), route-matrix cases, `agent-evals/shopify-live.eval.test.ts` (live, no model) and `agent-evals/shopify.eval.test.ts` (live, with the model; 3/3 on gemini-3.5-flash and qwen3.8-omni-flash against www.allbirds.com).
+
 **Evals:**
 - A malicious MCP description isn't reachable at all, because it is unapproved, so test that its *approved* copy is what the model sees.
 - A Razorpay `create_payment_link` proposal shows the amount in rupees on the card.

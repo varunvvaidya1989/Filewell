@@ -53,6 +53,21 @@ function writeCredentials(c: Pick<Connection, "id" | "assistant_id">, creds: Cre
   db().prepare("UPDATE connections SET credentials_enc = ?, updated_at = ? WHERE id = ? AND assistant_id = ?").run(encrypt(JSON.stringify(creds), aad(c)), now(), c.id, c.assistant_id);
 }
 
+/** API keys for MCP presets (e.g. Razorpay key id and secret), encrypted like Google tokens. */
+export function writeSecrets(c: Pick<Connection, "id" | "assistant_id">, secrets: Record<string, string>) {
+  db().prepare("UPDATE connections SET credentials_enc = ?, updated_at = ? WHERE id = ? AND assistant_id = ?").run(encrypt(JSON.stringify(secrets), aad(c)), now(), c.id, c.assistant_id);
+}
+
+export function readSecrets<T extends Record<string, string>>(c: Connection): T | null {
+  if (!c.credentials_enc) return null;
+  const plain = decrypt(c.credentials_enc, aad(c));
+  try {
+    return plain ? (JSON.parse(plain) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readCredentials(c: Connection): Credentials | null {
   if (!c.credentials_enc) return null;
   const plain = decrypt(c.credentials_enc, aad(c));
@@ -103,6 +118,7 @@ export function setStatus(assistantId: string, id: string, status: ConnectionSta
     db().prepare("UPDATE connections SET status = ?, status_reason = ?, status_changed_at = ?, updated_at = ? WHERE id = ?").run(status, reason, t, t, id);
   const key = `connection:${id}`;
   const sheets = c.purpose === "sheets";
+  if (c.purpose === "mcp") return mcpAlert(assistantId, c, status, key);
   if (status === "connected") resolveAlert(key);
   else if (status === "needs_reconnect")
     raiseAlert({
@@ -120,6 +136,24 @@ export function setStatus(assistantId: string, id: string, status: ConnectionSta
       dedupeKey: key,
       message: `${c.label} isn't responding. The assistant offers ${sheets ? "to pass questions to the team" : "a callback instead of booking"} until it's back.`,
     });
+}
+
+/** Alerts for MCP connections (Phase 4 presets): no sign-in to redo, but tools can change under us. */
+function mcpAlert(assistantId: string, c: Connection, status: ConnectionStatus, key: string) {
+  // Turned off by the owner: nothing to warn about.
+  if (status === "connected" || status === "disabled") resolveAlert(key);
+  else if (status === "needs_review")
+    raiseAlert({
+      assistantId,
+      connectionId: c.id,
+      kind: "tools_changed",
+      dedupeKey: key,
+      message: `${c.label} changed the tools Filewell uses. The assistant won't use it until you check it again in Integrations.`,
+    });
+  else if (status === "needs_reconnect")
+    raiseAlert({ assistantId, connectionId: c.id, kind: "needs_reconnect", dedupeKey: key, message: `${c.label} refused Filewell's key. Connect it again in Integrations with a current API key.` });
+  else if (status === "unreachable")
+    raiseAlert({ assistantId, connectionId: c.id, kind: "connection_down", dedupeKey: key, message: `${c.label} isn't responding. The assistant offers to pass questions to the team until it's back.` });
 }
 
 /** Records the outcome of a call; repeated failures take the connection's tools out of turns. */

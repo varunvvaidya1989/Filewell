@@ -19,6 +19,7 @@ export function AssistantTabs({ id, allowed, needsReply = 0 }: { id: string; all
     { href: `${base}/bookings`, label: "Bookings", show: allowed.inbox },
     { href: `${base}/scheduler`, label: "Booking setup", show: allowed.manage },
     { href: `${base}/records`, label: "Records", show: allowed.manage },
+    { href: `${base}/integrations`, label: "Integrations", show: allowed.manage },
   ].filter((t) => t.show);
   return (
     <nav className="flex gap-1 overflow-x-auto -mb-px" aria-label="Assistant sections">

@@ -7,6 +7,7 @@ import { CalendarError, listCalendars } from "@/lib/agent/providers/scheduler/go
 import { runDraft } from "@/lib/agent/providers/scheduler/draft";
 import { readHeader, SheetsError } from "@/lib/agent/providers/sheets/google-sheets";
 import { headerFingerprint, listMappings, setMappingStatus } from "@/lib/agent/providers/sheets/mapping";
+import { checkMcp } from "@/lib/agent/providers/mcp/health";
 import { enqueue, type JobKind } from "./queue";
 
 /** What each job kind does. A handler that throws is retried with backoff (see queue.fail). */
@@ -59,6 +60,11 @@ export const HANDLERS: Record<JobKind, Handler> = {
     async run(p) {
       const c = db().prepare("SELECT * FROM connections WHERE id = ?").get(String(p.connectionId)) as Connection | undefined;
       if (!c || c.status === "disabled") return;
+      // MCP presets: list the tools again and compare with what was approved.
+      if (c.provider === "mcp") {
+        await checkMcp(c);
+        return { again: now() + HEALTH_EVERY_MS };
+      }
       if (c.status !== "needs_reconnect") {
         try {
           // A token refresh when due, then a cheap call; both record the outcome on the connection.

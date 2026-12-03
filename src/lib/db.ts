@@ -222,8 +222,11 @@ CREATE TABLE IF NOT EXISTS connections (
   id TEXT PRIMARY KEY,
   assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
   provider TEXT NOT NULL,
-  -- What the sign-in is for: 'calendar' (scheduler) or 'sheets' (records, drive.file only).
+  -- What the connection is for: 'calendar' (scheduler), 'sheets' (records, drive.file only) or 'mcp' (Phase 4 presets).
   purpose TEXT NOT NULL DEFAULT 'calendar',
+  -- MCP: the preset ('shopify_storefront') and its settings (JSON, e.g. the shop domain).
+  preset TEXT,
+  config_json TEXT NOT NULL DEFAULT '{}',
   label TEXT NOT NULL DEFAULT '',
   account_label TEXT,
   scopes TEXT NOT NULL DEFAULT '',
@@ -421,6 +424,42 @@ CREATE TABLE IF NOT EXISTS sheet_mappings (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sheet_mappings_a ON sheet_mappings(assistant_id);
+-- Phase 4: the MCP tools a connection was approved with. A tool whose live definition no longer
+-- matches its approved fingerprint (or that disappeared) takes the connection to needs_review.
+CREATE TABLE IF NOT EXISTS tool_snapshots (
+  connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL,
+  tool_name TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  approved_fingerprint TEXT,
+  tool_json TEXT NOT NULL,
+  seen_at INTEGER NOT NULL,
+  approved_at INTEGER,
+  PRIMARY KEY (connection_id, endpoint, tool_name)
+);
+-- Razorpay payment links the assistant made. A customer can only ask about the links of their own
+-- conversation; the owner sees them all in Integrations.
+CREATE TABLE IF NOT EXISTS payment_links (
+  id TEXT PRIMARY KEY,
+  assistant_id TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  connection_id TEXT REFERENCES connections(id) ON DELETE SET NULL,
+  conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  provider_link_id TEXT NOT NULL,
+  reference_id TEXT NOT NULL,
+  amount INTEGER NOT NULL, -- minor units (paise)
+  currency TEXT NOT NULL,
+  description TEXT NOT NULL,
+  short_url TEXT NOT NULL,
+  status TEXT NOT NULL,
+  amount_paid INTEGER NOT NULL DEFAULT 0,
+  test INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (assistant_id, reference_id)
+);
+CREATE INDEX IF NOT EXISTS payment_links_conv ON payment_links(conversation_id);
+CREATE INDEX IF NOT EXISTS payment_links_a ON payment_links(assistant_id, created_at);
 `;
 
 export function db(): Database.Database {
@@ -535,6 +574,12 @@ function migrate(conn: Database.Database) {
   for (const table of ["connections", "oauth_states"]) {
     const c = new Set((conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((x) => x.name));
     if (!c.has("purpose")) conn.exec(`ALTER TABLE ${table} ADD COLUMN purpose TEXT NOT NULL DEFAULT 'calendar'`);
+  }
+  // Phase 4: MCP presets on connections.
+  {
+    const c = new Set((conn.prepare("PRAGMA table_info(connections)").all() as { name: string }[]).map((x) => x.name));
+    if (!c.has("preset")) conn.exec("ALTER TABLE connections ADD COLUMN preset TEXT");
+    if (!c.has("config_json")) conn.exec("ALTER TABLE connections ADD COLUMN config_json TEXT NOT NULL DEFAULT '{}'");
   }
 
   // Versioned steps for anything beyond adding a column.
@@ -718,13 +763,17 @@ export type SavedPrompt = { id: string; user_id: string; title: string; content:
 
 export type ConnectionStatus = "connected" | "needs_review" | "degraded" | "needs_reconnect" | "unreachable" | "disabled";
 
-export type ConnectionPurpose = "calendar" | "sheets";
+export type ConnectionPurpose = "calendar" | "sheets" | "mcp";
 
 export type Connection = {
   id: string;
   assistant_id: string;
-  provider: "google";
+  provider: "google" | "mcp";
   purpose: ConnectionPurpose;
+  /** MCP preset, e.g. 'shopify_storefront'. */
+  preset: string | null;
+  /** Preset settings (JSON). Never secrets: those go in credentials_enc. */
+  config_json: string;
   label: string;
   /** The signed-in account, shown to the owner (e.g. the Google email). */
   account_label: string | null;

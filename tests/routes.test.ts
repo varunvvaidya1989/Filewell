@@ -37,6 +37,8 @@ const sheetsRoute = await import("@/app/api/assistants/[id]/sheets/route");
 const sheetRoute = await import("@/app/api/assistants/[id]/sheets/[mappingId]/route");
 const inspectRoute = await import("@/app/api/assistants/[id]/sheets/inspect/route");
 const pickerRoute = await import("@/app/api/assistants/[id]/connections/google/picker-token/route");
+const shopifyRoute = await import("@/app/api/assistants/[id]/integrations/shopify/route");
+const razorpayRoute = await import("@/app/api/assistants/[id]/integrations/razorpay/route");
 
 const EMPTY_SETUP = {
   settings: { min_notice_min: 60, booking_window_days: 30, cancel_window_min: 240, slot_step_min: 15, max_active_per_customer: 2, hold_ttl_min: 10, include_customer_name: false, status: "draft" },
@@ -164,6 +166,14 @@ const cases: Case[] = [
   { name: "DELETE record sheet", need: "manage", handler: sheetRoute.DELETE, id: (f) => f.assistantId, method: "DELETE", params: (f) => ({ mappingId: makeMapping(f.assistantId) }) },
   { name: "GET inspect spreadsheet", need: "manage", handler: inspectRoute.GET, id: (f) => f.assistantId, query: (f) => `?connection=${makeSheetsConnection(f.assistantId)}&spreadsheet=bad` },
   { name: "GET picker token", need: "manage", handler: pickerRoute.GET, id: (f) => f.assistantId, query: (f) => `?connection=${makeSheetsConnection(f.assistantId, signedIn?.id ?? null)}` },
+  // Phase 4: integrations (Shopify). Bodies fail validation / there's no store, so nothing goes out.
+  { name: "GET integrations", need: "manage", handler: shopifyRoute.GET, id: (f) => f.assistantId },
+  { name: "POST connect Shopify", need: "manage", handler: shopifyRoute.POST, id: (f) => f.assistantId, method: "POST", body: {} },
+  { name: "PUT check Shopify again", need: "manage", handler: shopifyRoute.PUT, id: (f) => f.assistantId, method: "PUT" },
+  { name: "PATCH Shopify on/off", need: "manage", handler: shopifyRoute.PATCH, id: (f) => f.assistantId, method: "PATCH", body: { enabled: false } },
+  { name: "POST connect Razorpay", need: "manage", handler: razorpayRoute.POST, id: (f) => f.assistantId, method: "POST", body: {} },
+  { name: "PUT check Razorpay again", need: "manage", handler: razorpayRoute.PUT, id: (f) => f.assistantId, method: "PUT" },
+  { name: "PATCH Razorpay limits", need: "manage", handler: razorpayRoute.PATCH, id: (f) => f.assistantId, method: "PATCH", body: {} },
 ];
 
 type Who = { label: string; make: (f: Fixture) => User; grants: Permission[] | "owner" | "admin" | "none" };
