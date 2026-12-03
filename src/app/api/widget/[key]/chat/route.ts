@@ -15,7 +15,7 @@ const schema = z.object({
   visitorId: z.string().min(8).max(64),
   message: z.string().trim().min(1).max(4000),
   // The visitor tapped a button on a confirmation card (agentic mode).
-  confirm: z.object({ id: z.string().regex(/^cfm_[w-]+$/), decision: z.enum(["yes", "no"]) }).nullish(),
+  confirm: z.object({ id: z.string().regex(/^cfm_[\w-]{1,64}$/), decision: z.enum(["yes", "no"]) }).nullish(),
 });
 
 export const POST = route<{ key: string }>(async (req, { key }) => {

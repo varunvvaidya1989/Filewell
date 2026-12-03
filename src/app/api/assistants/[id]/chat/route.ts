@@ -12,7 +12,7 @@ export const maxDuration = 300;
 const schema = z.object({
   conversationId: z.string().nullish(),
   message: z.string().trim().min(1).max(8000),
-  confirm: z.object({ id: z.string().regex(/^cfm_[w-]+$/), decision: z.enum(["yes", "no"]) }).nullish(),
+  confirm: z.object({ id: z.string().regex(/^cfm_[\w-]{1,64}$/), decision: z.enum(["yes", "no"]) }).nullish(),
 });
 
 export const POST = route<{ id: string }>(async (req, { id }) => {

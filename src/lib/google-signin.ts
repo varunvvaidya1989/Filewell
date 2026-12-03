@@ -52,16 +52,23 @@ export async function finishGoogleSignIn(o: { state: string; code: string; curre
     const used = conn.prepare("UPDATE connect_links SET used_at = ? WHERE id = ? AND assistant_id = ? AND used_at IS NULL AND expires_at > ?").run(now(), row.connect_link_id, row.assistant_id, now()).changes;
     if (!used) throw new SignInError("This connect link was already used or has expired. Ask for a new one.");
   }
-  const verifier = decrypt(row.verifier_enc, `oauth_states:${row.id}`);
-  if (!verifier) throw new SignInError("Sign-in couldn't be verified. Please start again.");
-  const tokens = await exchangeCode(o.code, verifier);
-  const connection = saveGoogleConnection({
-    assistantId: row.assistant_id,
-    userId: row.user_id,
-    tokens,
-    email: emailFromIdToken(tokens.id_token),
-    purpose: row.purpose === "sheets" ? "sheets" : "calendar",
-  });
+  let connection: Connection;
+  try {
+    const verifier = decrypt(row.verifier_enc, `oauth_states:${row.id}`);
+    if (!verifier) throw new SignInError("Sign-in couldn't be verified. Please start again.");
+    const tokens = await exchangeCode(o.code, verifier);
+    connection = saveGoogleConnection({
+      assistantId: row.assistant_id,
+      userId: row.user_id,
+      tokens,
+      email: emailFromIdToken(tokens.id_token),
+      purpose: row.purpose === "sheets" ? "sheets" : "calendar",
+    });
+  } catch (e) {
+    // The link was claimed so two sign-ins can't both finish with it; a failed one gives it back.
+    if (row.connect_link_id) conn.prepare("UPDATE connect_links SET used_at = NULL WHERE id = ? AND assistant_id = ?").run(row.connect_link_id, row.assistant_id);
+    throw e;
+  }
   enqueue("health_check", { connectionId: connection.id }, { dedupeKey: `health:${connection.id}`, runAt: now() + 60_000, maxAttempts: 1 });
   return { connection, returnTo: row.return_to };
 }

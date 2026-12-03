@@ -39,6 +39,11 @@ export function livePending(conversationId: string): PendingRow | null {
   );
 }
 
+/** A confirmed write of this conversation that is still running (one live card per conversation). */
+export function committingPending(conversationId: string): boolean {
+  return !!db().prepare("SELECT 1 FROM pending_confirmations WHERE conversation_id = ? AND status = 'committing'").get(conversationId);
+}
+
 export function getPending(id: string, conversationId: string): PendingRow | null {
   return (db().prepare("SELECT * FROM pending_confirmations WHERE id = ? AND conversation_id = ?").get(id, conversationId) as PendingRow | undefined) || null;
 }
@@ -73,7 +78,11 @@ async function close(row: PendingRow, status: "declined" | "expired" | "supersed
   if (changed) await release(row, lookup, ctx);
 }
 
-/** Stores a proposed write and returns its card. Any earlier live proposal in the conversation is superseded. */
+/**
+ * Stores a proposed write and returns its card. Any earlier live proposal in the conversation is
+ * superseded (and what it held released, whichever tool made it). Returns null, after releasing what
+ * this proposal held, when an earlier confirmed write is still running.
+ */
 export async function propose(o: {
   meta: ToolMeta;
   provider: ToolProvider;
@@ -82,10 +91,19 @@ export async function propose(o: {
   ctx: ToolContext;
   turn: TurnState;
   modelCallId: string;
-}): Promise<ConfirmCard> {
+}): Promise<ConfirmCard | null> {
   const { meta, provider, ctx } = o;
+  const busy = async () => {
+    if (provider.release && o.prepared.state !== undefined) await provider.release(meta, o.prepared.state, ctx).catch((e) => console.error("[agent:release]", e));
+    return null;
+  };
+  if (committingPending(ctx.conversation.id)) return busy();
   const earlier = livePending(ctx.conversation.id);
-  if (earlier) await close(earlier, "superseded", "system", (k) => (k === meta.key ? { meta, provider } : null), ctx);
+  if (earlier) {
+    // The earlier card may be another tool's (a held slot from book, then a cancel): look its tool up.
+    const { findTool } = await import("./registry");
+    await close(earlier, "superseded", "system", (k) => (k === meta.key ? { meta, provider } : findTool(ctx.assistant, ctx.channel, k)), ctx);
+  }
 
   const id = newId("cfm");
   const expiresAt = o.prepared.expiresAt ?? ctx.now + CONFIRM_TTL_MS;
@@ -102,12 +120,14 @@ export async function propose(o: {
     input: o.input,
     output: card,
   });
-  db()
+  // Only one live card per conversation (unique index): an earlier one may have started committing meanwhile.
+  const inserted = db()
     .prepare(
-      `INSERT INTO pending_confirmations (id, assistant_id, conversation_id, tool_key, tool_call_id, input_json, card_json, prepared_json, status, expires_at, created_at)
+      `INSERT OR IGNORE INTO pending_confirmations (id, assistant_id, conversation_id, tool_key, tool_call_id, input_json, card_json, prepared_json, status, expires_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
     )
-    .run(id, ctx.assistant.id, ctx.conversation.id, meta.key, toolCallId, JSON.stringify(o.input), JSON.stringify(card), o.prepared.state === undefined ? null : JSON.stringify(o.prepared.state), expiresAt, now());
+    .run(id, ctx.assistant.id, ctx.conversation.id, meta.key, toolCallId, JSON.stringify(o.input), JSON.stringify(card), o.prepared.state === undefined ? null : JSON.stringify(o.prepared.state), expiresAt, now()).changes;
+  if (!inserted) return busy();
   o.turn.proposed = card;
   return card;
 }

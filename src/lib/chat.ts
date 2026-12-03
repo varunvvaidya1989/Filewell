@@ -23,7 +23,7 @@ import {
   type GuardResult,
 } from "./guardrails";
 import { buildTurnTools, findTool, providerNotes } from "./agent/registry";
-import { resolvePending, withdraw, type Resolution } from "./agent/confirm";
+import { getPending, resolvePending, withdraw, type Resolution } from "./agent/confirm";
 import { cardText } from "./agent/confirm-card";
 import { runAgentLoop } from "./agent/loop";
 import { turnContext } from "./agent/prompt";
@@ -115,7 +115,7 @@ export function runChatTurn(opts: {
   /** Agentic mode: a button answer to a confirmation card. */
   action?: TurnAction;
 }): ReadableStream<Uint8Array> {
-  const { assistant, owner, conversation, userText } = opts;
+  const { assistant, owner, conversation } = opts;
   const locale: Locale = opts.locale || "en";
   // Website and WhatsApp visitors get a friendly message; agencies in the playground see details.
   const forVisitor = conversation.source !== "app";
@@ -124,7 +124,12 @@ export function runChatTurn(opts: {
   const refusal = (g: GuardResult) => tr(locale, refusalKey(g), { brand });
   const enc = new TextEncoder();
   const abort = new AbortController();
-  const button = opts.action?.confirm || null;
+  // A button answer skips the text checks, so it only counts for a real card of this conversation,
+  // and what's recorded (and seen by the model) is the card's own label, never text the client sent.
+  const tapped = opts.action?.confirm || null;
+  const card = tapped ? getPending(tapped.id, conversation.id) : null;
+  const button = card ? tapped : null;
+  const userText = button && card ? buttonLabel(card.card_json, button.decision) : opts.userText;
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -242,6 +247,8 @@ export function runChatTurn(opts: {
         let outputTokens = 0;
         let outputGuard: GuardResult | null = null;
         let turn: TurnState | null = null;
+        // The turn's tool context, kept for withdrawing a proposal if the reply is then blocked.
+        let turnCtx: Omit<ToolContext, "signal"> | null = null;
         let steps = 0;
 
         if (demo) {
@@ -308,6 +315,7 @@ export function runChatTurn(opts: {
               turnId: t.turnId,
               playground: channel === "app",
             };
+            turnCtx = ctxBase;
             const lookup = (key: string) => findTool(assistant, channel, key);
 
             // The customer's answer to an earlier confirmation card, if any.
@@ -408,7 +416,7 @@ export function runChatTurn(opts: {
           }
 
           await inputCheck; // make sure the input decision is in before deciding what to show
-          const toolCtx = turn ? { assistant, conversation, channel, identity: null, locale, timezone: assistant.timezone, now: now(), turnId: turn.turnId, playground: channel === "app" } : null;
+          const toolCtx = turnCtx ? { ...turnCtx, now: now() } : null;
           if (inputGuard) {
             // Nothing from the main reply was shown (it was held back), so just send the refusal.
             const g = inputGuard as GuardResult;
@@ -522,3 +530,15 @@ export const ndjsonHeaders = {
   "Cache-Control": "no-cache, no-transform",
   "X-Accel-Buffering": "no",
 };
+
+/** The label of a card's button ("Confirm" / "Cancel"), from the card as it was shown. */
+function buttonLabel(cardJson: string, decision: "yes" | "no"): string {
+  try {
+    const card = JSON.parse(cardJson) as { actions?: { id: string; label: string }[] };
+    const label = card.actions?.find((a) => a.id === decision)?.label;
+    if (label) return label.slice(0, 40);
+  } catch {
+    /* fall through */
+  }
+  return decision === "yes" ? "Yes" : "No";
+}

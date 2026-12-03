@@ -437,9 +437,14 @@ export const schedulerProvider: ToolProvider = {
         const b = confirmHold(ctx.assistant.id, holdId, key, ctx.now);
         cancelHoldExpiry(holdId);
         let calendar = "not_applicable";
-        if (b.sync_status !== "not_applicable") {
-          calendar = (await syncBooking(ctx.assistant.id, b.id, "upsert", { tz })) ? "added" : "will_retry";
-          if (b.rescheduled_from) await syncBooking(ctx.assistant.id, b.rescheduled_from, "delete", { tz });
+        if (b.sync_status !== "not_applicable") calendar = (await syncBooking(ctx.assistant.id, b.id, "upsert", { tz })) ? "added" : "will_retry";
+        // The old booking's event goes whatever calendar the new one is on (a move to another resource's
+        // Filewell-only calendar still removes the event from the first resource's Google calendar).
+        if (b.rescheduled_from) {
+          const old = db().prepare("SELECT test, ext_event_id FROM bookings WHERE id = ? AND assistant_id = ?").get(b.rescheduled_from, ctx.assistant.id) as
+            | { test: number; ext_event_id: string | null }
+            | undefined;
+          if (old && !old.test && old.ext_event_id) await syncBooking(ctx.assistant.id, b.rescheduled_from, "delete", { tz });
         }
         const d = describeBooking(b, cfg, tz, ctx.locale);
         const verb = meta.key === "scheduler.book" ? "Booked" : "Moved to";

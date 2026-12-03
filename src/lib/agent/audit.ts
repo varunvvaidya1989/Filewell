@@ -73,9 +73,14 @@ export function audit(e: {
 }
 
 /** Calls of one tool in a conversation (proposals and runs), for per-conversation limits. */
+/**
+ * Calls so far in a conversation. Per tool, only calls that did something (ok or proposed) count, so a
+ * few invalid tries (e.g. no phone number yet) don't use up a tool. The overall count includes every
+ * call, which still stops a model stuck in a loop.
+ */
 export function callsInConversation(conversationId: string, toolKey?: string): number {
   const sql = toolKey
-    ? "SELECT COUNT(*) n FROM tool_calls WHERE conversation_id = ? AND tool_key = ? AND phase IN ('execute','propose')"
+    ? "SELECT COUNT(*) n FROM tool_calls WHERE conversation_id = ? AND tool_key = ? AND phase IN ('execute','propose') AND status IN ('ok','proposed')"
     : "SELECT COUNT(*) n FROM tool_calls WHERE conversation_id = ? AND phase IN ('execute','propose')";
   const args = toolKey ? [conversationId, toolKey] : [conversationId];
   return (db().prepare(sql).get(...args) as { n: number }).n;

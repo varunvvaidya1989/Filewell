@@ -150,6 +150,8 @@ export async function runTool(
     const prepared = await provider.prepare(meta, input, ctx);
     if ("ok" in prepared && prepared.ok === false) return fail(prepared, "error", "error", input);
     const card = await propose({ meta, provider, input, prepared: prepared as Exclude<typeof prepared, ToolFailure>, ctx, turn, modelCallId });
+    if (!card)
+      return fail({ ok: false, code: "conflict", message: "The customer's previous request is still being completed. Ask them to wait a moment, then try again." }, "error", "error", input);
     // The card's details back up a reply that repeats them ("I've held 5 pm with Priya, please confirm").
     const details = [card.title, ...card.fields.map((f) => `${f.label}: ${f.value}`), card.note].filter(Boolean).join("; ");
     turn.evidence.push(`[tool:${meta.name}] Waiting for the customer to confirm: ${String(sanitize(details))}`);

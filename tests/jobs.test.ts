@@ -46,11 +46,25 @@ describe("queue", () => {
     expect(rows[0]).toMatchObject({ payload: '{"v":2}', run_at: T + 5, status: "queued" });
   });
 
-  it("a running job isn't reset by a duplicate enqueue", () => {
+  it("a duplicate enqueue during a run isn't lost: the run finishes, then the job runs again with the new payload", () => {
     enqueue("hold_expiry", { v: 1 }, { dedupeKey: "k", runAt: T });
-    claim("w", T);
+    const running = claim("w", T)!;
     enqueue("hold_expiry", { v: 2 }, { dedupeKey: "k", runAt: T });
-    expect(jobs()[0]).toMatchObject({ status: "running", payload: '{"v":1}' });
+    expect(jobs()[0]).toMatchObject({ status: "running", payload: '{"v":2}' });
+    complete(running);
+    expect(jobs()[0]).toMatchObject({ status: "queued", payload: '{"v":2}', attempts: 0 });
+    const next = claim("w", T + 1)!;
+    expect(next.payload).toBe('{"v":2}');
+    complete(next);
+    expect(jobs()[0]).toMatchObject({ status: "done" });
+  });
+
+  it("a failing run with a newer payload queued runs the new one instead of retrying or giving up", () => {
+    enqueue("hold_expiry", { v: 1 }, { dedupeKey: "k", runAt: T, maxAttempts: 1 });
+    const running = claim("w", T)!;
+    enqueue("hold_expiry", { v: 2 }, { dedupeKey: "k", runAt: T, maxAttempts: 1 });
+    expect(fail(running, "boom", T)).toBe(false);
+    expect(jobs()[0]).toMatchObject({ status: "queued", payload: '{"v":2}', attempts: 0 });
   });
 
   it("cancel stops a queued job", () => {
