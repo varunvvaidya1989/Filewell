@@ -65,7 +65,7 @@ const requestHuman: ToolMeta = {
   provider: "builtin",
   title: "Asking the team",
   description:
-    "Hand the conversation to a person at the business when the customer asks for a human, staff or the team, asks for a callback, or needs something you can't do. On the website, ask for their phone number first so the team can call back.",
+    "Hand the conversation to a person at the business when the customer asks for a human, staff or the team, asks for a callback, or needs something you can't do. On WhatsApp, call it straight away without asking for a name or number: the team replies in this same chat and already has their number. On the website, ask for their phone number first so the team can call back.",
   input: z.object({
     reason: z.string().trim().min(2).max(300).describe("Why the customer needs a person, in one sentence"),
     name: z.string().trim().max(80).optional(),

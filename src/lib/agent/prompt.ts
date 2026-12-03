@@ -28,7 +28,7 @@ export function turnContext(o: {
   }
   const lines = [`Now: ${date} (${tz})`, `Channel: ${o.channel === "whatsapp" ? "WhatsApp" : o.channel === "widget" ? "website chat" : "dashboard test chat"}`];
   const phone = o.conversation.verified_phone;
-  lines.push(phone ? `Customer phone (verified): ${maskPhone(phone)}. Don't ask for it again.` : "Customer phone: not known.");
+  lines.push(phone ? `Customer phone (verified): ${maskPhone(phone)}. Masked here for privacy; the business and the tools have the full number. Don't ask for it again.` : "Customer phone: not known.");
   if (!o.conversation.consent_at)
     lines.push(`Privacy notice: before asking for personal details the first time, tell the customer in one short sentence: "${(o.assistant.consent_text || DEFAULT_CONSENT).replace(/"/g, "'")}"`);
 
