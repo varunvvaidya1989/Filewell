@@ -52,7 +52,7 @@ const median = (xs: number[]) => {
 /** "Haircut - Rahul (9876…)" → "haircut". Titles are cut at the first separator and lose digits. */
 export function titleKey(summary: string): string {
   return summary
-    .replace(/filewell\s+[A-Z0-9~-]+/gi, "")
+    .replace(/(?:helphai|filewell)\s+[A-Z0-9~-]+/gi, "")
     .split(/\s[-–—|:·/]\s|[(\[,;]/)[0]
     .toLowerCase()
     .replace(/[\d+]+/g, " ")

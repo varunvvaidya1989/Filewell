@@ -14,7 +14,7 @@ import { fixedHostFetch, NetError } from "@/lib/net";
  *  - calendar.events: write bookings as events, and read start/end/summary for the setup draft.
  * While the consent screen is in "Testing", Google expires refresh tokens after 7 days.
  *
- * Sheets asks only for drive.file: Filewell can open just the spreadsheets the owner picks in the
+ * Sheets asks only for drive.file: HelpHai can open just the spreadsheets the owner picks in the
  * Google Picker. Google classes it as non-sensitive, so it needs no app verification, and a business
  * that only uses Sheets never grants calendar access.
  */

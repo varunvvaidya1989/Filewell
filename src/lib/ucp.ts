@@ -1,7 +1,7 @@
 /**
- * Filewell's UCP agent profile (Universal Commerce Protocol). Shopify's storefront MCP server fetches
+ * HelpHai's UCP agent profile (Universal Commerce Protocol). Shopify's storefront MCP server fetches
  * the profile named in every call (`meta.ucp-agent.profile`) to negotiate the protocol version and
- * capabilities, and refuses calls whose profile it can't fetch. Filewell only searches and looks up
+ * capabilities, and refuses calls whose profile it can't fetch. HelpHai only searches and looks up
  * products, so it declares the catalog capabilities and nothing that can take a payment.
  * Served at /ucp/agent-profile.json (src/app/ucp/agent-profile.json/route.ts).
  */

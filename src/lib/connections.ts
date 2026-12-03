@@ -148,10 +148,10 @@ function mcpAlert(assistantId: string, c: Connection, status: ConnectionStatus, 
       connectionId: c.id,
       kind: "tools_changed",
       dedupeKey: key,
-      message: `${c.label} changed the tools Filewell uses. The assistant won't use it until you check it again in Integrations.`,
+      message: `${c.label} changed the tools HelpHai uses. The assistant won't use it until you check it again in Integrations.`,
     });
   else if (status === "needs_reconnect")
-    raiseAlert({ assistantId, connectionId: c.id, kind: "needs_reconnect", dedupeKey: key, message: `${c.label} refused Filewell's key. Connect it again in Integrations with a current API key.` });
+    raiseAlert({ assistantId, connectionId: c.id, kind: "needs_reconnect", dedupeKey: key, message: `${c.label} refused HelpHai's key. Connect it again in Integrations with a current API key.` });
   else if (status === "unreachable")
     raiseAlert({ assistantId, connectionId: c.id, kind: "connection_down", dedupeKey: key, message: `${c.label} isn't responding. The assistant offers to pass questions to the team until it's back.` });
 }

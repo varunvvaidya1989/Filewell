@@ -20,7 +20,7 @@ export function approveTools(connectionId: string, p: Preset) {
 
 /**
  * Health check for an MCP connection: list the tools again and compare with what was approved.
- * A refused key → needs_reconnect; a changed or missing tool Filewell relies on → needs_review (owner
+ * A refused key → needs_reconnect; a changed or missing tool HelpHai relies on → needs_review (owner
  * alert); unreachable → counts towards unreachable. Optional tools never approved don't count.
  */
 export async function checkMcp(c: Connection): Promise<void> {

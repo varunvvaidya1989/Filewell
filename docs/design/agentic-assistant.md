@@ -1,4 +1,4 @@
-# Filewell agentic assistants: design
+# HelpHai agentic assistants: design
 
 Status: proposal · Date: 2026-12-01 · Scope: assistants that can use tools, built on top of the current RAG chat. This is not a rewrite.
 
@@ -332,7 +332,7 @@ CREATE TABLE IF NOT EXISTS sheet_mappings (
   record_noun TEXT NOT NULL DEFAULT 'record',       -- 'order', 'student', 'appointment' (goes into tool descriptions)
   key_column TEXT,                                  -- unique id column, e.g. 'Order ID'
   identity_column TEXT,                             -- phone column; set ⇒ every tool is scoped to the verified phone
-  ref_column TEXT,                                  -- column Filewell writes its idempotency ref into (owner-visible)
+  ref_column TEXT,                                  -- column HelpHai writes its idempotency ref into (owner-visible)
   columns_json TEXT NOT NULL,                       -- [{header, field, access:'rw'|'ro'|'hidden', type:'text'|'number'|'date'|'phone'|'enum', enum?, description?}]
   header_fingerprint TEXT NOT NULL,                 -- sha256 of header row; mismatch ⇒ connection needs_review
   allow_add INTEGER NOT NULL DEFAULT 0,
@@ -609,7 +609,7 @@ import type { Assistant, Conversation } from "@/lib/db";
 
 export type ProviderId = "builtin" | "scheduler" | "sheets" | "mcp";
 export type ToolKind = "read" | "write";
-/** low: only touches Filewell's own inbox (lead, hand-off). high: changes an external record or contacts someone. */
+/** low: only touches HelpHai's own inbox (lead, hand-off). high: changes an external record or contacts someone. */
 export type ToolRisk = "low" | "high";
 export type IdentityNeed = "none" | "customer";
 export type Channel = "app" | "widget" | "whatsapp";
@@ -915,7 +915,7 @@ These are layered defences. None of them depends on the model behaving.
 ### 6.6 DPDP and health data
 
 - Show `consent_text` before the first personal-data collection. Store `conversations.consent_at`. Tools that need identity are refused until consent is recorded.
-- Calendar events hold the **minimum**: summary "`<service>` · Filewell `<ref>`" and description "Booked via assistant". No name, phone or symptoms unless the owner turns on "include customer name" per assistant. Data goes into the `bookings` row, which Filewell protects and purges.
+- Calendar events hold the **minimum**: summary "`<service>` · HelpHai `<ref>`" and description "Booked via assistant". No name, phone or symptoms unless the owner turns on "include customer name" per assistant. Data goes into the `bookings` row, which HelpHai protects and purges.
 - Every tool call is audited (§2.2) with encrypted payloads, retention and purge. Requests for access or erasure by phone go through `subject_phone_hash`.
 - Health templates (clinic) ship with an instruction in the playbook: "Don't ask for symptoms; ask only for name and preferred time."
 
@@ -1159,12 +1159,12 @@ To make the model injectable, `agent/loop.ts` gets its model from `agentModel()`
 
 **As built, first piece (Shopify Storefront preset):**
 - No sign-in and no `@ai-sdk/mcp`: every Shopify store serves public MCP servers, so `lib/mcp/client.ts` is a small JSON-RPC client (initialize, tools/list, tools/call; JSON or SSE replies) over `guardedFetch` (https only, DNS-pinned public addresses, no redirects, capped replies). The owner enters the exact store address shoppers see.
-- Two endpoints: `/api/ucp/mcp` (Universal Commerce Protocol: `search_catalog`, `get_product`) and `/api/mcp` (`search_shop_policies_and_faqs`, optional). UCP calls carry `meta.ucp-agent.profile`; Filewell serves its profile at `/ucp/agent-profile.json` (catalog capabilities only, no payment handlers). In local development, Shopify's public test profile is used.
-- The model never sees Shopify's tools, whose schemas are large and carry no annotations. It gets four Filewell tools with fixed descriptions and small zod schemas: `search_products`, `get_product`, `store_policies`, `checkout_link`. All are reads at low risk. Results are trimmed: prices are converted from minor units, description HTML is stripped, at most 5 products and 10 variants, about 4 KB for a search instead of about 24 KB per product. `checkout_link` builds a Shopify cart permalink in code, and the customer pays on the store's own checkout. Cart writes, checkout, `complete_checkout`, `get_order` and `ask_business` are never called.
-- Connections: `provider='mcp'`, `purpose='mcp'`, `preset='shopify_storefront'`, `config_json` `{shop, country, currency}`; one store per assistant. `tool_snapshots` holds the approved fingerprints (sha256 of the name, description, schema and annotations) of only the tools Filewell calls.
-- Drift: the 15-minute `health_check` lists the tools again. A changed or missing used tool → `needs_review`, a `tools_changed` alert, and the tools go off. Changes to tools Filewell doesn't call are ignored. "Check again" runs a live test search, then approves. Server faults (network, 5xx, 429) count towards `unreachable` as for Google.
+- Two endpoints: `/api/ucp/mcp` (Universal Commerce Protocol: `search_catalog`, `get_product`) and `/api/mcp` (`search_shop_policies_and_faqs`, optional). UCP calls carry `meta.ucp-agent.profile`; HelpHai serves its profile at `/ucp/agent-profile.json` (catalog capabilities only, no payment handlers). In local development, Shopify's public test profile is used.
+- The model never sees Shopify's tools, whose schemas are large and carry no annotations. It gets four HelpHai tools with fixed descriptions and small zod schemas: `search_products`, `get_product`, `store_policies`, `checkout_link`. All are reads at low risk. Results are trimmed: prices are converted from minor units, description HTML is stripped, at most 5 products and 10 variants, about 4 KB for a search instead of about 24 KB per product. `checkout_link` builds a Shopify cart permalink in code, and the customer pays on the store's own checkout. Cart writes, checkout, `complete_checkout`, `get_order` and `ask_business` are never called.
+- Connections: `provider='mcp'`, `purpose='mcp'`, `preset='shopify_storefront'`, `config_json` `{shop, country, currency}`; one store per assistant. `tool_snapshots` holds the approved fingerprints (sha256 of the name, description, schema and annotations) of only the tools HelpHai calls.
+- Drift: the 15-minute `health_check` lists the tools again. A changed or missing used tool → `needs_review`, a `tools_changed` alert, and the tools go off. Changes to tools HelpHai doesn't call are ignored. "Check again" runs a live test search, then approves. Server faults (network, 5xx, 429) count towards `unreachable` as for Google.
 - Owner UI: an Integrations tab. Plan gate: agentic plans.
-- Presets share `providers/mcp/preset.ts` (a `Preset` has required and optional server tools, Filewell tools, `serverTools` for health, and `execute`/`prepare`/`commit`). `checkMcp` is the one health check: a 401 or 403 → `needs_reconnect`, drift → `needs_review`.
+- Presets share `providers/mcp/preset.ts` (a `Preset` has required and optional server tools, HelpHai tools, `serverTools` for health, and `execute`/`prepare`/`commit`). `checkMcp` is the one health check: a 401 or 403 → `needs_reconnect`, drift → `needs_review`.
 
 **As built, second piece (Razorpay payment links):**
 - Razorpay's hosted MCP server (`https://mcp.razorpay.com/mcp`) with the owner's API key as HTTP Basic, confirmed by probing. Its OAuth (DCR + PKCE) only grants `read_only`, which can't create links. The key is stored encrypted (`writeSecrets`), the UI shows only a hint (`rzp_test_…1234`), and test or live mode comes from the key prefix.
@@ -1218,11 +1218,11 @@ The other rows below are still open.
 | # | Decision or risk | Recommendation |
 |---|---|---|
 | 1 | **Unit economics.** Opus 5.5 agentic turns cost about ₹6, against ₹0.67–1.00 earned per included message. | Use **Sonnet 5.5 at effort `medium` (try `low`) for agentic mode by default**, and offer Opus 5.5 as an Agency option. Before launch, run the Phase 1–2 evals on both models and pick by pass rate per rupee. Add the fair-use ceiling (§7.3). Consider counting turns with more than 3 steps as 2 messages. |
-| 2 | **Google OAuth verification.** Calendar scopes are sensitive, and Testing-mode refresh tokens expire after 7 days. | Start verification **now**, in parallel with Phase 1: privacy policy, demo video, scope justification. Until it is approved, offer Filewell's own calendar (no Google), which needs no verification. Sheets with `drive.file` isn't blocked by this. |
-| 3 | Do `capture_lead` and `request_human` need confirmation? | **No.** They are low risk and only write to Filewell's inbox. The customer is giving their own details, and the consent notice covers it. Keep the hard rule for high-risk writes. |
+| 2 | **Google OAuth verification.** Calendar scopes are sensitive, and Testing-mode refresh tokens expire after 7 days. | Start verification **now**, in parallel with Phase 1: privacy policy, demo video, scope justification. Until it is approved, offer HelpHai's own calendar (no Google), which needs no verification. Sheets with `drive.file` isn't blocked by this. |
+| 3 | Do `capture_lead` and `request_human` need confirmation? | **No.** They are low risk and only write to HelpHai's inbox. The customer is giving their own details, and the consent notice covers it. Keep the hard rule for high-risk writes. |
 | 4 | Web identity: OTP or booking reference? | Use a **booking reference plus phone** for existing bookings (free and instant), and **WhatsApp OTP** for everything else (a small per-message Meta charge; check the current India authentication rate). Allow no SMS fallback in v1. |
 | 5 | `send_whatsapp` scope is unclear. | Define it as "send an approved template to *this* verified customer" (for example a brochure or location). Business-to-staff notifications are owner alerts, not a tool. |
-| 6 | Filewell's own calendar when the business has no Google | This is just `calendar_source='filewell'`: `bookings` is the source of truth and there is no external sync. Add an ICS feed URL (read-only, secret token) so staff can see it on their phones. It is cheap and removes the Google dependency for the first customers. |
+| 6 | HelpHai's own calendar when the business has no Google | This is just `calendar_source='filewell'`: `bookings` is the source of truth and there is no external sync. Add an ICS feed URL (read-only, secret token) so staff can see it on their phones. It is cheap and removes the Google dependency for the first customers. |
 | 7 | Playground writes | Use dry-run by default with an opt-in for real writes (§6.2). Otherwise the go-live "passing playground test" creates real events in the client's calendar. |
 | 8 | The approvals queue needs a new status value, and SQLite can't change a CHECK in place. | Leave the CHECK off `pending_confirmations.status` now and validate in code with zod. That avoids a table rebuild in Phase 5. Apply the same reasoning to other status enums likely to grow. (Alternative: rebuild the table in a `user_version` step.) |
 | 9 | The per-conversation mutex and other in-memory state block scaling. | Fine on one machine. Write the list in §5.2 into the code as `// SCALE:` comments. The trigger to move to Postgres is more than one machine, or a DB over ~5 GB, or write lock waits over 50 ms p95. |

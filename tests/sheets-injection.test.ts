@@ -1,6 +1,6 @@
 /**
  * Sheets and prompt injection (Phase 3, §6.3): cell text is data. It arrives cleaned and capped,
- * hidden columns never leave Filewell, and text a customer could have written (fill-in columns) never
+ * hidden columns never leave HelpHai, and text a customer could have written (fill-in columns) never
  * becomes allowed text for the leak detector; it only backs up the reply for the output check.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,7 +39,7 @@ describe("cell text", () => {
     expect(Object.keys((r as { result: object }).result)).toEqual(["orders", "count"]);
   });
 
-  it("hidden columns never leave Filewell, even when they hold instructions", async () => {
+  it("hidden columns never leave HelpHai, even when they hold instructions", async () => {
     fake.tabs.Orders[1][6] = INJECTED;
     const turn = newTurn();
     const r = await runTool(sheetTools(f.assistantId).find_order, sheetsProvider, { key: "1042" }, wa(), Promise.resolve(), turn, "c1");

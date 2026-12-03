@@ -189,7 +189,7 @@ describe("Shopify storefront preset", () => {
     expect(conn(f.assistantId).status).toBe("needs_review");
   });
 
-  it("ignores changes to tools Filewell doesn't call", async () => {
+  it("ignores changes to tools HelpHai doesn't call", async () => {
     store.describe.complete_checkout = "changed";
     await checkMcp(conn(f.assistantId));
     expect(conn(f.assistantId).status).toBe("connected");

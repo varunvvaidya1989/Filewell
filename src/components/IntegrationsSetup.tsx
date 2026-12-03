@@ -280,10 +280,10 @@ function ShopifyCard({ setup, setSetup, url, reload, disconnectUrl, canUse }: Ca
           </div>
           {s.status === "needs_review" && (
             <p className="text-sm text-amber-800">
-              Shopify changed {s.changed.length ? s.changed.join(", ") : "the tools Filewell uses"}. The assistant won&apos;t search the store until you check it again (a test search runs first).
+              Shopify changed {s.changed.length ? s.changed.join(", ") : "the tools HelpHai uses"}. The assistant won&apos;t search the store until you check it again (a test search runs first).
             </p>
           )}
-          {s.status === "unreachable" && <p className="text-sm text-red-700">The store isn&apos;t responding. Filewell keeps trying every 15 minutes.</p>}
+          {s.status === "unreachable" && <p className="text-sm text-red-700">The store isn&apos;t responding. HelpHai keeps trying every 15 minutes.</p>}
           <div className="flex flex-wrap gap-2 pt-1">
             <Button variant="secondary" disabled={!!busy || !canUse} onClick={() => act("check", () => api<Setup>(url, { method: "PUT" }), "Checked. Everything works.")}>
               <RefreshCw size={15} className={cx(busy === "check" && "animate-spin")} aria-hidden /> Check again
@@ -415,7 +415,7 @@ function RazorpayCard({ setup, setSetup, url, reload, disconnectUrl, canUse }: C
             {r.status === "needs_reconnect" && <p className="text-sm text-red-700">Razorpay refused this key (it may have been regenerated). Enter the current key.</p>}
             {r.status === "needs_review" && (
               <p className="text-sm text-amber-800">
-                Razorpay changed {r.changed.length ? r.changed.join(", ") : "the tools Filewell uses"}. The assistant won&apos;t send payment links until you check it again.
+                Razorpay changed {r.changed.length ? r.changed.join(", ") : "the tools HelpHai uses"}. The assistant won&apos;t send payment links until you check it again.
               </p>
             )}
             {(replacing || r.status === "needs_reconnect") && keyForm}

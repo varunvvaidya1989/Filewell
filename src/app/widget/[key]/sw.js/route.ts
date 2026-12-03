@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
     fixed: isLocale(a.widget_language) ? a.widget_language : null,
     offline,
   };
-  const script = `// Filewell assistant app (${scope})
+  const script = `// HelpHai assistant app (${scope})
 const CONFIG = ${JSON.stringify(config)};
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

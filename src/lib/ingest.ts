@@ -51,7 +51,7 @@ export async function fetchUrl(url: string): Promise<{ title: string; text: stri
   let res: Response;
   try {
     res = await fetch(u, {
-      headers: { "User-Agent": "FilewellBot/1.0 (+knowledge-base ingestion)" },
+      headers: { "User-Agent": "HelpHaiBot/1.0 (+knowledge-base ingestion)" },
       redirect: "follow",
       signal: AbortSignal.timeout(15000),
     });

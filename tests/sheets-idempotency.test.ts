@@ -1,5 +1,5 @@
 /**
- * Sheets idempotency (Phase 3): the Sheets append API isn't idempotent, so Filewell writes the
+ * Sheets idempotency (Phase 3): the Sheets append API isn't idempotent, so HelpHai writes the
  * confirmation id into the reference column and looks for it before adding again. Also: the full
  * propose → confirm → commit path, a double tap, and playground dry runs.
  */

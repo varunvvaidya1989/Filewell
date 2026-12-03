@@ -43,7 +43,7 @@ function blockingBookings(resourceIds: string[], from: number, to: number, o: { 
   return rows.filter((b) => (o.includeTest || !b.test) && !o.exclude?.includes(b.id));
 }
 
-/** Resources whose calendar can be read right now (Filewell's own calendar always can). */
+/** Resources whose calendar can be read right now (HelpHai's own calendar always can). */
 export function readableResources(cfg: SchedulerConfig, ids: string[]): SchedResource[] {
   return cfg.resources.filter((r) => {
     if (!ids.includes(r.id)) return false;
@@ -54,7 +54,7 @@ export function readableResources(cfg: SchedulerConfig, ids: string[]): SchedRes
   });
 }
 
-/** Busy time per resource: Filewell bookings plus Google free/busy. Throws CalendarError if Google can't answer. */
+/** Busy time per resource: HelpHai bookings plus Google free/busy. Throws CalendarError if Google can't answer. */
 export async function busyFor(cfg: SchedulerConfig, resources: SchedResource[], from: number, to: number, o: { includeTest: boolean; exclude?: string[]; at?: number }) {
   const at = o.at ?? now();
   const busy: Record<string, Interval[]> = {};
@@ -131,7 +131,7 @@ export function activeCountFor(assistantId: string, phone: string, at = now()): 
 
 /**
  * Holds a slot for a proposal. `slot.resourceIds` are the resources free at that time (from availableSlots);
- * the first one that has no overlapping Filewell booking inside the transaction wins.
+ * the first one that has no overlapping HelpHai booking inside the transaction wins.
  */
 export function holdSlot(o: {
   cfg: SchedulerConfig;
@@ -284,8 +284,8 @@ export type SyncOp = "upsert" | "delete";
 function eventBody(b: Booking, cfg: { serviceName: string; tz: string; includeName: boolean }) {
   return {
     // Minimal by default (DPDP): no phone, no symptoms; the name only if the owner turned it on.
-    summary: `${cfg.serviceName}${cfg.includeName && b.customer_name ? ` · ${b.customer_name}` : ""} · Filewell ${b.reference}`,
-    description: "Booked via the Filewell assistant. Customer details are in the Filewell dashboard.",
+    summary: `${cfg.serviceName}${cfg.includeName && b.customer_name ? ` · ${b.customer_name}` : ""} · HelpHai ${b.reference}`,
+    description: "Booked via the HelpHai assistant. Customer details are in the HelpHai dashboard.",
     start: b.start_at,
     end: b.end_at,
     timeZone: cfg.tz,
@@ -318,7 +318,7 @@ export async function syncBooking(assistantId: string, bookingId: string, op: Sy
     markSync(b, "failed", message);
     if (!o.fromJob) enqueue("sync_booking", { assistantId, bookingId, op, tz: o.tz }, { dedupeKey: `sync:${b.id}`, runAt: now() + 30_000, maxAttempts: 8 });
     if (e instanceof CalendarError && !e.retryable && e.status !== 401) {
-      raiseAlert({ assistantId, kind: "sync_failed", dedupeKey: `sync:${b.id}`, message: `Booking ${b.reference} is saved in Filewell but couldn't be added to the calendar: ${message}` });
+      raiseAlert({ assistantId, kind: "sync_failed", dedupeKey: `sync:${b.id}`, message: `Booking ${b.reference} is saved in HelpHai but couldn't be added to the calendar: ${message}` });
     }
     return false;
   }

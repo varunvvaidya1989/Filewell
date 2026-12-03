@@ -8,7 +8,7 @@ import { guardedFetch, NetError } from "@/lib/net";
  * no redirects, capped responses. Servers may answer with JSON or a single SSE stream; both are read.
  *
  * Kept small on purpose: the presets we support are stateless (no session needed), and the model never
- * talks to the server directly. Tools are called by Filewell code with Filewell-written inputs.
+ * talks to the server directly. Tools are called by HelpHai code with HelpHai-written inputs.
  */
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
@@ -111,7 +111,7 @@ export async function initialize(url: string, opts: Opts = {}) {
   const { result, sessionId } = await rpc<{ protocolVersion?: string; serverInfo?: { name?: string; version?: string }; capabilities?: Record<string, unknown> }>(
     url,
     "initialize",
-    { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "filewell", version: "1" } },
+    { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "helphai", version: "1" } },
     opts,
   );
   return { ...result, sessionId };

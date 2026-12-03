@@ -6,9 +6,9 @@ import { approvedTools, drifted, type ToolRef } from "@/lib/mcp/snapshots";
 import type { Channel, Prepared, ToolContext, ToolFailure, ToolKind, ToolOutcome, ToolRisk } from "../../types";
 
 /**
- * An MCP preset: one service Filewell knows how to use through its MCP server (Shopify, Razorpay).
- * The model sees the preset's own tools, written by Filewell; the preset calls the server's tools with
- * inputs it builds. A Filewell tool is offered only while every server tool it uses is approved and
+ * An MCP preset: one service HelpHai knows how to use through its MCP server (Shopify, Razorpay).
+ * The model sees the preset's own tools, written by HelpHai; the preset calls the server's tools with
+ * inputs it builds. A HelpHai tool is offered only while every server tool it uses is approved and
  * unchanged (tool_snapshots), so a server-side change can't silently change what the assistant does.
  */
 
@@ -17,7 +17,7 @@ export type PresetTool = {
   title: string;
   description: string;
   input: z.ZodObject;
-  /** Server tools this Filewell tool calls. Empty: built in code (e.g. a Shopify cart link). */
+  /** Server tools this HelpHai tool calls. Empty: built in code (e.g. a Shopify cart link). */
   uses: ToolRef[];
   kind: ToolKind;
   risk: ToolRisk;

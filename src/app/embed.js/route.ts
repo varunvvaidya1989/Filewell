@@ -4,8 +4,8 @@ export const dynamic = "force-static";
 
 const SCRIPT = String.raw`(function () {
   var s = document.currentScript || document.querySelector('script[data-key][src*="embed.js"]');
-  if (!s || window.__filewellLoaded) return;
-  window.__filewellLoaded = true;
+  if (!s || window.__helphaiLoaded || window.__filewellLoaded) return;
+  window.__helphaiLoaded = window.__filewellLoaded = true;
   var key = s.getAttribute('data-key');
   var color = s.getAttribute('data-color') || '#4f46e5';
   var pos = s.getAttribute('data-position') === 'left' ? 'left' : 'right';

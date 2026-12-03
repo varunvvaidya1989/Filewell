@@ -8,7 +8,7 @@ import { shopifyPreset } from "./shopify";
 import { razorpayPreset } from "./razorpay";
 
 /**
- * MCP presets as tools (Phase 4): Shopify Storefront and Razorpay. The model sees Filewell's own tool
+ * MCP presets as tools (Phase 4): Shopify Storefront and Razorpay. The model sees HelpHai's own tool
  * descriptions and schemas, never the server's; a tool is offered only while the server tools it calls
  * still match what was approved (tool_snapshots), and while the connection is healthy.
  */
@@ -33,7 +33,7 @@ function onError(c: Connection, key: string, e: unknown): ToolFailure {
   if (!(e instanceof McpError)) throw e;
   if (e.authFailed) setStatus(c.assistant_id, c.id, "needs_reconnect", e.message);
   else if (e.serverFault) recordResult(c.assistant_id, c.id, false, e.message);
-  if (e.kind === "rpc" && /tool not found/i.test(`${e.message} ${JSON.stringify(e.data ?? "")}`)) setStatus(c.assistant_id, c.id, "needs_review", "A tool Filewell uses is no longer offered");
+  if (e.kind === "rpc" && /tool not found/i.test(`${e.message} ${JSON.stringify(e.data ?? "")}`)) setStatus(c.assistant_id, c.id, "needs_review", "A tool HelpHai uses is no longer offered");
   else if (e.kind === "rpc" || e.kind === "tool") console.error(`[mcp:${key}]`, e.message, JSON.stringify(e.data ?? "").slice(0, 300));
   return fail("unavailable", "That service couldn't answer just now. Apologise, and offer to pass the question to the team.");
 }

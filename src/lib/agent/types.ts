@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n/widget";
 
 export type ProviderId = "builtin" | "scheduler" | "sheets" | "mcp";
 export type ToolKind = "read" | "write";
-/** low: only touches Filewell's own inbox (lead, hand-off). high: changes an outside record or contacts someone. */
+/** low: only touches HelpHai's own inbox (lead, hand-off). high: changes an outside record or contacts someone. */
 export type ToolRisk = "low" | "high";
 export type IdentityNeed = "none" | "customer";
 export type Channel = "app" | "widget" | "whatsapp";

@@ -141,7 +141,7 @@ export async function saveMapping(assistantId: string, userId: string, input: Ma
   const used = new Set<string>(before.values());
   const columns: SheetColumn[] = [];
   for (const c of input.columns) {
-    // The phone and reference columns are filled by Filewell, never shown to or written by the model.
+    // The phone and reference columns are filled by HelpHai, never shown to or written by the model.
     if (c.header === input.identity_column || c.header === input.ref_column) continue;
     if (c.type === "enum" && !c.enum?.length) throw new HttpError(400, `List the allowed values for "${c.header}"`);
     const field = before.get(c.header) ?? fieldName(c.header, used);
@@ -161,7 +161,7 @@ export async function saveMapping(assistantId: string, userId: string, input: Ma
 
   const draft = { ...input, columns_json: JSON.stringify(columns) } as unknown as SheetMapping;
   if (input.allow_add) {
-    if (!input.ref_column) throw new HttpError(400, "Adding rows needs a reference column Filewell can write to (so a retry never adds the same row twice)");
+    if (!input.ref_column) throw new HttpError(400, "Adding rows needs a reference column HelpHai can write to (so a retry never adds the same row twice)");
     if (!writableColumns(draft, columns, { forUpdate: false }).length) throw new HttpError(400, "Adding rows needs at least one column the assistant can fill in");
   }
   if (input.allow_update) {

@@ -14,7 +14,7 @@ import { fail, type Preset, type PresetTool } from "./preset";
  * owner's API key (HTTP Basic). Razorpay's OAuth only grants read_only, which can't make links.
  *
  * Two tools: payment_link (a high-risk write: the customer confirms a card with the amount in rupees,
- * then Filewell makes the link) and payment_status (only the links of this conversation: a customer can
+ * then HelpHai makes the link) and payment_status (only the links of this conversation: a customer can
  * never look up someone else's payment). Nothing that moves money (refunds, captures, payouts) is used.
  */
 
@@ -54,14 +54,14 @@ async function call<T>(s: RazorpaySecrets, tool: string, args: Record<string, un
   return callTool<T>(MCP_URL, tool, args, { headers: auth(s), timeoutMs: 15_000, signal });
 }
 
-/** Setup: the key works (initialize is authenticated) and the tools Filewell needs are there. */
+/** Setup: the key works (initialize is authenticated) and the tools HelpHai needs are there. */
 export async function inspectAccount(s: RazorpaySecrets): Promise<McpTool[]> {
   await initialize(MCP_URL, { headers: auth(s) });
   const tools = await listTools(MCP_URL, { headers: auth(s) });
   const missing = REQUIRED.filter((r) => !tools.some((t) => t.name === r.tool));
   if (missing.length) throw new McpError("protocol", `Razorpay's server doesn't offer ${missing.map((m) => m.tool).join(", ")}`);
   // A harmless read proves the key can use the API, not just the MCP server.
-  await call(s, "fetch_all_payment_links", { reference_id: "filewell_setup_check" });
+  await call(s, "fetch_all_payment_links", { reference_id: "helphai_setup_check" });
   return tools;
 }
 

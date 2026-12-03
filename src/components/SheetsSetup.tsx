@@ -154,7 +154,7 @@ export function SheetsSetup({ assistantId, initial, canUse, googleReady }: { ass
       record_noun: m?.record_noun ?? "record",
       key_column: m?.key_column ?? "",
       identity_column: m?.identity_column ?? info.headers.find((h) => /phone|mobile|whatsapp/i.test(h)) ?? "",
-      ref_column: m?.ref_column ?? info.headers.find((h) => /filewell|^ref(erence)?$/i.test(h)) ?? "",
+      ref_column: m?.ref_column ?? info.headers.find((h) => /helphai|filewell|^ref(erence)?$/i.test(h)) ?? "",
       cols: colsFrom(info.headers, m),
       allow_add: Boolean(m?.allow_add),
       allow_update: Boolean(m?.allow_update),
@@ -290,7 +290,7 @@ export function SheetsSetup({ assistantId, initial, canUse, googleReady }: { ass
           )}
         </div>
         {!googleReady && <p className="text-sm text-slate-500">Google sign-in isn&apos;t set up on this server.</p>}
-        <p className="text-xs text-slate-500">Filewell can only open the spreadsheets you pick. It can&apos;t see the rest of your Drive.</p>
+        <p className="text-xs text-slate-500">HelpHai can only open the spreadsheets you pick. It can&apos;t see the rest of your Drive.</p>
         {setup.connections.length === 0 ? (
           <p className="text-sm text-slate-500">No Google account connected yet.</p>
         ) : (
@@ -380,7 +380,7 @@ export function SheetsSetup({ assistantId, initial, canUse, googleReady }: { ass
               [
                 ["key_column", "Id column", "How customers name a row, e.g. Order ID"],
                 ["identity_column", "Customer phone column", "Customers only see their own rows"],
-                ["ref_column", "Filewell reference column", "An empty column Filewell writes to; needed to add rows"],
+                ["ref_column", "HelpHai reference column", "An empty column HelpHai writes to; needed to add rows"],
               ] as const
             ).map(([k, label, hint]) => (
               <div key={k}>
@@ -415,7 +415,7 @@ export function SheetsSetup({ assistantId, initial, canUse, googleReady }: { ass
                       <td className="py-2 pr-3 text-slate-500 max-w-40 truncate">{editor.samples[0]?.[headers.indexOf(c.header)] ?? ""}</td>
                       <td className="py-2 pr-3">
                         {special ? (
-                          <span className="text-xs">Filled by Filewell</span>
+                          <span className="text-xs">Filled by HelpHai</span>
                         ) : (
                           <select
                             className="min-h-9 rounded-md border border-slate-300 px-1.5 text-sm"
@@ -468,7 +468,7 @@ export function SheetsSetup({ assistantId, initial, canUse, googleReady }: { ass
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={editor.allow_add} onChange={(e) => setEditor({ ...editor, allow_add: e.target.checked })} />
               <span>
-                Add new rows <span className="text-slate-500">(needs a Filewell reference column, and at least one &ldquo;fill in&rdquo; column)</span>
+                Add new rows <span className="text-slate-500">(needs a HelpHai reference column, and at least one &ldquo;fill in&rdquo; column)</span>
               </span>
             </label>
             <label className="flex items-start gap-2 text-sm">

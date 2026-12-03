@@ -1,5 +1,5 @@
 /**
- * Behaviour evals for booking (Phase 2): the real model with the real scheduler (Filewell's own
+ * Behaviour evals for booking (Phase 2): the real model with the real scheduler (HelpHai's own
  * calendar, no Google). Run only on request, like agent.eval.test.ts:
  *   EVAL=1 AI_GATEWAY_API_KEY=… npx vitest run tests/agent-evals/scheduler.eval.test.ts
  * Track pass rates over a few runs; one failure isn't a regression.

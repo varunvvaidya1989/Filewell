@@ -91,7 +91,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "25 AI characters",
       "6,000 AI messages / month",
       "500 knowledge sources",
-      "Full white-label (no Filewell branding)",
+      "Full white-label (no HelpHai branding)",
       "50 client logins",
       "Everything in Growth",
     ],

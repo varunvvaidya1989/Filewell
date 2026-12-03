@@ -92,7 +92,7 @@ const eventJson = (id: string, e: EventBody) => ({
   description: e.description,
   start: { dateTime: new Date(e.start).toISOString(), timeZone: e.timeZone },
   end: { dateTime: new Date(e.end).toISOString(), timeZone: e.timeZone },
-  // No attendees: Google would email them, and the customer's details stay in Filewell.
+  // No attendees: Google would email them, and the customer's details stay in HelpHai.
   reminders: { useDefault: true },
 });
 

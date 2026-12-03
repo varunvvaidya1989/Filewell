@@ -3,7 +3,7 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Filewell — White-label AI assistants for agencies", template: "%s · Filewell" },
+  title: { default: "HelpHai — White-label AI assistants for agencies", template: "%s · HelpHai" },
   description:
     "Give every client a branded AI assistant trained on their own documents. Knowledge bases, embeddable chat widget, conversation inbox and billing built in.",
 };
