@@ -1,3 +1,4 @@
+import { ActionsOffNotice } from "@/components/ActionsOffNotice";
 import { requireUser, getUserById } from "@/lib/auth";
 import { requireAssistantPage } from "@/lib/access";
 import { planFor } from "@/lib/plans";
@@ -14,9 +15,7 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ i
   return (
     <div className="p-4 sm:p-8 max-w-5xl w-full mx-auto">
       {a.mode !== "agentic" && (
-        <p className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
-          Integrations only work when Actions are on. Turn them on in Persona &amp; brand → Actions.
-        </p>
+        <ActionsOffNotice assistantId={id} what="Integrations only work" />
       )}
       <IntegrationsSetup assistantId={id} initial={integrationsSetup(id)} canUse={canUse} />
     </div>

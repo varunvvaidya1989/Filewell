@@ -56,3 +56,126 @@ button:disabled { cursor: not-allowed; }
 .dot { animation: blink 1.4s infinite both; }
 .dot:nth-child(2) { animation-delay: 0.2s; }
 .dot:nth-child(3) { animation-delay: 0.4s; }
+
+/* Widget theme: corner style from the assistant's theme (set as --hh-bubble / --hh-control on the widget root). */
+.hh-theme .hh-bubble { border-radius: var(--hh-bubble, 1.125rem); }
+.hh-theme .hh-bubble-user { border-bottom-right-radius: calc(var(--hh-bubble, 1.125rem) / 4); }
+.hh-theme .hh-bubble-bot { border-bottom-left-radius: calc(var(--hh-bubble, 1.125rem) / 4); }
+.hh-theme .hh-control { border-radius: var(--hh-control, 0.75rem); }
+
+/* Widget splash screen: the logo settles in, then the whole screen fades away. */
+@keyframes hh-splash-in { from { opacity: 0; transform: scale(0.9) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes hh-splash-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.hh-splash { transition: opacity 320ms ease, visibility 320ms; }
+.hh-splash[data-state="out"] { opacity: 0; visibility: hidden; }
+.hh-splash-logo { animation: hh-splash-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hh-splash-text { animation: hh-splash-in 520ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hh-splash-bar { transform-origin: left; animation: hh-splash-bar 900ms 150ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .hh-splash-logo, .hh-splash-text, .hh-splash-bar { animation: none; }
+  .hh-splash { transition: none; }
+}
+
+/* ── Dark theme for the signed-in app ─────────────────────────────────────────────────────────────
+   html.dark is set by THEME_SCRIPT (src/lib/theme.ts). Rather than a dark: class on every element,
+   the palette itself is remapped inside .hh-app: slate flips (text light, surfaces dark), white
+   becomes the card colour, and colour tints (50–200) become soft glows on dark while their text
+   shades (700–900) become light. Solid colours (300–600: buttons, badges) are unchanged.
+   The widget previews (.hh-theme) keep the light palette: they show the business's own widget. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html.dark:has(.hh-app), html.dark:has(.hh-app) body { background: #0b1120; color: #e2e8f0; }
+
+.dark .hh-app {
+  color-scheme: dark;
+  --hh-surface: #111a2c;
+  --color-white: var(--hh-surface);
+  --color-slate-50: #152036;
+  --color-slate-100: #1c2840;
+  --color-slate-200: #26344e;
+  --color-slate-300: #34445f;
+  --color-slate-400: #6b7c96;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #a9b6c9;
+  --color-slate-700: #c3cddb;
+  --color-slate-800: #dbe2ec;
+  --color-slate-900: #edf1f7;
+  --color-slate-950: #f8fafc;
+  --color-brand-50: color-mix(in oklab, #6366f1 16%, var(--hh-surface));
+  --color-brand-100: color-mix(in oklab, #6366f1 24%, var(--hh-surface));
+  --color-brand-200: color-mix(in oklab, #6366f1 40%, var(--hh-surface));
+  --color-brand-700: #a5b4fc;
+  --color-brand-800: #c7d2fe;
+  --color-brand-900: #e0e7ff;
+  --color-red-50: color-mix(in oklab, #ef4444 14%, var(--hh-surface));
+  --color-red-100: color-mix(in oklab, #ef4444 22%, var(--hh-surface));
+  --color-red-200: color-mix(in oklab, #ef4444 38%, var(--hh-surface));
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+  --color-amber-50: color-mix(in oklab, #f59e0b 12%, var(--hh-surface));
+  --color-amber-100: color-mix(in oklab, #f59e0b 20%, var(--hh-surface));
+  --color-amber-200: color-mix(in oklab, #f59e0b 34%, var(--hh-surface));
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-emerald-50: color-mix(in oklab, #10b981 13%, var(--hh-surface));
+  --color-emerald-100: color-mix(in oklab, #10b981 21%, var(--hh-surface));
+  --color-emerald-200: color-mix(in oklab, #10b981 36%, var(--hh-surface));
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+  --color-green-50: color-mix(in oklab, #22c55e 13%, var(--hh-surface));
+  --color-green-100: color-mix(in oklab, #22c55e 21%, var(--hh-surface));
+  --color-green-200: color-mix(in oklab, #22c55e 36%, var(--hh-surface));
+  --color-green-700: #86efac;
+  --color-green-800: #bbf7d0;
+  --color-blue-50: color-mix(in oklab, #3b82f6 14%, var(--hh-surface));
+  --color-blue-100: color-mix(in oklab, #3b82f6 22%, var(--hh-surface));
+  --color-blue-200: color-mix(in oklab, #3b82f6 38%, var(--hh-surface));
+  --color-blue-700: #93c5fd;
+  --color-purple-100: color-mix(in oklab, #a855f7 24%, var(--hh-surface));
+}
+
+/* Text that must stay white (on brand buttons, avatars, badges), and the darker hover of brand buttons. */
+.dark .hh-app .text-white { color: #ffffff; }
+.dark .hh-app .hover\:bg-brand-700:hover { background-color: #4338ca; }
+/* Mid shades used as text are too dark on a dark surface. */
+.dark .hh-app .text-red-600 { color: #f87171; }
+.dark .hh-app .text-brand-600 { color: #a5b4fc; }
+.dark .hh-app .text-emerald-600 { color: #34d399; }
+/* Dark chips (selected segments, the Admin badge, code blocks) stay dark, just lifted off the page. */
+.dark .hh-app :is(.bg-slate-900, .bg-slate-800) { background-color: #3a4a66; }
+.dark .hh-app .bg-slate-950 { background-color: #060a14; }
+.dark .hh-app .bg-slate-950 .text-slate-100, .dark .hh-app .bg-slate-950.text-slate-100 { color: #e2e8f0; }
+/* Modal scrims darken, never lighten. */
+.dark .hh-app :is(.bg-slate-900\/40, .bg-slate-900\/20) { background-color: rgb(0 0 0 / 0.55); }
+.dark .hh-app .shadow-sm, .dark .hh-app .shadow-xl { --tw-shadow-color: rgb(0 0 0 / 0.5); }
+
+/* Chat text in the dashboard (playground, inbox). */
+.dark .hh-app .prose-chat a { color: #a5b4fc; }
+.dark .hh-app .prose-chat code { background: rgb(255 255 255 / 0.08); }
+.dark .hh-app .prose-chat pre { background: #060a14; }
+.dark .hh-app .prose-chat :is(th, td) { border-color: #26344e; }
+.dark .hh-app .prose-chat blockquote { border-color: #34445f; color: #a9b6c9; }
+
+/* Widget previews show the business's widget exactly as visitors see it: light palette restored. */
+.dark .hh-app .hh-theme {
+  color-scheme: light;
+  --color-white: #ffffff;
+  --color-slate-50: #f8fafc; --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0; --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8; --color-slate-500: #64748b; --color-slate-600: #475569; --color-slate-700: #334155;
+  --color-slate-800: #1e293b; --color-slate-900: #0f172a; --color-slate-950: #020617;
+  --color-brand-50: #eef2ff; --color-brand-100: #e0e7ff; --color-brand-200: #c7d2fe; --color-brand-700: #4338ca;
+  --color-red-50: #fef2f2; --color-red-200: #fecaca; --color-red-700: #b91c1c;
+  --color-amber-50: #fffbeb; --color-amber-200: #fde68a; --color-amber-800: #92400e; --color-amber-900: #78350f;
+  --color-emerald-50: #ecfdf5; --color-emerald-700: #047857;
+  color: #0f172a;
+}
+.dark .hh-app .hh-theme :is(.bg-slate-900, .bg-slate-800) { background-color: revert-layer; }
+.dark .hh-app .hh-theme .text-red-600 { color: #dc2626; }
+.dark .hh-app .hh-theme .text-brand-600 { color: #4f46e5; }
+.dark .hh-app .hh-theme .prose-chat a { color: var(--color-brand-600); }
+.dark .hh-app .hh-theme .prose-chat code { background: rgba(15, 23, 42, 0.07); }
+.dark .hh-app .hh-theme .prose-chat :is(th, td) { border-color: #e2e8f0; }
+.dark .hh-app .hh-theme .prose-chat blockquote { border-color: #cbd5e1; color: #475569; }

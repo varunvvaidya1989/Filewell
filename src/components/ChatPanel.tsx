@@ -189,7 +189,7 @@ export function ChatPanel(props: {
               e.preventDefault();
               send(input);
             }}
-            className="relative flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100"
+            className="hh-control relative flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100"
           >
             {!!props.prompts?.length && (
               <div className="relative">
@@ -287,7 +287,7 @@ function Bubble({
   if (role === "user")
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 shadow-sm" style={{ background: color, color: textOn(color) }}>
+        <div className="hh-bubble hh-bubble-user max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 shadow-sm" style={{ background: color, color: textOn(color) }}>
           {children}
         </div>
       </div>
@@ -298,7 +298,7 @@ function Bubble({
       {avatar && <img src={avatar} alt="" className="h-7 w-7 rounded-full shrink-0 mb-0.5 bg-white" />}
       <div
         className={cx(
-          "max-w-[88%] rounded-2xl rounded-bl-md px-4 py-2.5 border",
+          "hh-bubble hh-bubble-bot max-w-[88%] rounded-2xl rounded-bl-md px-4 py-2.5 border",
           error ? "bg-red-50 border-red-200 text-red-700" : "bg-slate-50 border-slate-200 text-slate-800",
         )}
       >

@@ -11,7 +11,7 @@ const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="3 December 2026">
+    <LegalPage title="Privacy policy" updated="4 December 2026">
       <p>
         HelpHai (&ldquo;HelpHai&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) lets agencies and businesses build AI assistants that answer their
         customers on a website chat widget and on WhatsApp, book appointments, keep records in Google Sheets and share store or payment
@@ -36,8 +36,9 @@ export default function PrivacyPage() {
       <h2>2. What we collect</h2>
       <h3>Account holders</h3>
       <ul>
-        <li><strong>Account details:</strong> name, email address and a password (stored only as a salted bcrypt hash), or your Google account&rsquo;s name, email and account id if you sign in with Google.</li>
-        <li><strong>Billing details:</strong> plan, billing cycle, subscription status, and the billing name and GSTIN you enter. Payments are handled by Razorpay; we never see or store your card or bank details.</li>
+        <li><strong>Account details:</strong> name, email address and a password (stored only as a salted bcrypt hash), or your Google account&rsquo;s name, email and account id if you sign in with Google. Also the mobile number and job title you add, and whether you want product updates on WhatsApp (off unless you turn it on).</li>
+        <li><strong>Business details:</strong> whether you work as a freelancer, an agency or a registered company, the type of company, its name and website, your team size and roughly how many clients you serve, and how you heard about us. All optional except your mobile number and business type.</li>
+        <li><strong>Billing details:</strong> plan, billing cycle, subscription status, and the legal name, GSTIN and billing address you enter for GST invoices. Payments are handled by Razorpay; we never see or store your card or bank details.</li>
         <li><strong>What you put into HelpHai:</strong> assistant settings, branding, playbooks, business details, knowledge-base documents and web pages you add, team and client invitations.</li>
         <li><strong>Connected services:</strong> the access tokens and keys you give us for Google, WhatsApp, Shopify or Razorpay (encrypted, see section 8), and the settings for each.</li>
       </ul>
@@ -56,7 +57,9 @@ export default function PrivacyPage() {
       <ul>
         <li>To provide the service: run the assistants, answer customers, book appointments, keep records and show the business its conversations, leads and bookings.</li>
         <li>To sign you in, keep your account secure and prevent abuse.</li>
-        <li>To bill subscriptions and send service messages about your account (for example, a connection that needs attention).</li>
+        <li>To bill subscriptions, issue GST invoices (your billing address sets the place of supply) and send service messages about your account (for example, a connection that needs attention).</li>
+        <li>To contact you about your account by email or phone, and, only if you opt in, to send product updates on WhatsApp.</li>
+        <li>To understand who uses HelpHai (for example, how many agencies versus freelancers), so we can improve it.</li>
         <li>To provide support when you ask for it.</li>
         <li>To meet legal obligations.</li>
       </ul>
@@ -184,7 +187,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Fly.io</strong> — hosting and storage (servers in Singapore).</li>
         <li><strong>Vercel (AI Gateway) and AI model providers</strong> — to generate replies, as described above.</li>
-        <li><strong>Razorpay</strong> — subscription payments; and, if a business connects its own Razorpay account, to create the payment links it approves.</li>
+        <li><strong>Razorpay</strong> — subscription payments (with your email, mobile number, legal name, GSTIN and billing address, for the GST invoice); and, if a business connects its own Razorpay account, to create the payment links it approves.</li>
         <li><strong>Meta (WhatsApp Business Platform)</strong> — to send and receive WhatsApp messages for businesses that connect WhatsApp.</li>
         <li><strong>Google</strong> and <strong>Shopify</strong> — only when a business connects them, to do what is described above.</li>
         <li><strong>The business and its agency</strong> — conversations, leads and bookings are visible to the business that runs the assistant and the people it gives access to.</li>
@@ -230,7 +233,11 @@ export default function PrivacyPage() {
       <p>If we change this policy, we will update the date above and, for important changes, tell account holders before they take effect.</p>
 
       <h2>13. Contact and grievance officer</h2>
-      <p>For privacy questions, requests or complaints, write to our grievance officer at {mail}.</p>
+      <p>
+        For privacy questions, requests or complaints, write to our grievance officer at {mail}. Account holders can also raise a grievance
+        from <strong>Help &amp; support</strong> in the dashboard. Either way, we acknowledge it straight away with a reference number and
+        resolve it within 15 days.
+      </p>
     </LegalPage>
   );
 }

@@ -8,6 +8,8 @@ import { planFor } from "@/lib/plans";
 import { getUserById } from "@/lib/auth";
 import { LOCALES, TRANSLATED_LOCALES } from "@/lib/i18n/widget";
 import { CONSENT_MAX, PLAYBOOK_MAX, PLAYBOOK_TEMPLATE_IDS } from "@/lib/playbook";
+import { parseTheme, themeSchema } from "@/lib/widget-theme";
+import { LogoError, logoFromDataUri, saveLogo } from "@/lib/brand-logo";
 
 const patch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -25,6 +27,10 @@ const patch = z.object({
   avatar_seed: z.string().trim().min(1).max(40).regex(/^[\w-]+$/).optional(),
   widget_language: z.enum(["auto", ...LOCALES]).optional(),
   welcome_translations: z.partialRecord(z.enum(TRANSLATED_LOCALES), z.string().trim().max(500)).optional(),
+  // Widget look. The logo hash inside the theme is set here from brand_logo, never by the client.
+  widget_theme: themeSchema.omit({ logo: true }).partial().optional(),
+  /** Company logo as a data: URI (upload or website import); "" removes it. */
+  brand_logo: z.string().max(400_000, "The logo is too large").optional(),
   // Agentic mode (Growth and Agency).
   mode: z.enum(["rag", "agentic"]).optional(),
   playbook: z.string().trim().max(PLAYBOOK_MAX, `Keep the playbook under ${PLAYBOOK_MAX} characters`).optional(),
@@ -57,7 +63,20 @@ export const PATCH = route<{ id: string }>(async (req, { id }) => {
   if (body.mode === "agentic" && !ownerPlan.agentic) throw new HttpError(402, "Actions (agentic mode) need the Growth or Agency plan");
   if (body.agent_model === "advanced" && !ownerPlan.advancedModel) throw new HttpError(402, "The advanced model needs the Agency plan");
   // A changed welcome message makes its translations stale, so clear them unless new ones are sent.
-  const changes: Record<string, unknown> = { ...body };
+  const { widget_theme: themeChanges, brand_logo: logoInput, ...rest } = body;
+  const changes: Record<string, unknown> = { ...rest };
+  if (themeChanges !== undefined || logoInput !== undefined) {
+    let logo = null;
+    try {
+      logo = logoInput ? logoFromDataUri(logoInput) : null;
+    } catch (e) {
+      if (e instanceof LogoError) throw new HttpError(400, e.message);
+      throw e;
+    }
+    const theme = { ...parseTheme(a.widget_theme), ...themeChanges };
+    if (logoInput !== undefined) theme.logo = saveLogo(a.id, logo);
+    changes.widget_theme = JSON.stringify(theme);
+  }
   if (body.welcome_message !== undefined && body.welcome_message !== a.welcome_message && body.welcome_translations === undefined)
     changes.welcome_translations = {};
 

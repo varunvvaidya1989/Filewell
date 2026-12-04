@@ -16,7 +16,8 @@ export const json = (data: unknown, status = 200) => NextResponse.json(data, { s
 export function handleError(err: unknown) {
   if (err instanceof HttpError) return json({ error: err.message }, err.status);
   if (err instanceof LimitError) return json({ error: err.message, code: "limit" }, 402);
-  if (err instanceof ZodError) return json({ error: err.issues[0]?.message || "Invalid input" }, 400);
+  // `field` names the first invalid field, so forms can point at it.
+  if (err instanceof ZodError) return json({ error: err.issues[0]?.message || "Invalid input", field: err.issues[0]?.path.join(".") || undefined }, 400);
   console.error(err);
   return json({ error: err instanceof Error ? err.message : "Server error" }, 500);
 }

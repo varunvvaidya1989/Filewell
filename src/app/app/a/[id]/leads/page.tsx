@@ -19,7 +19,7 @@ export default async function LeadsPage({ params }: { params: Promise<{ id: stri
         <h2 className="text-lg font-semibold">Leads and callbacks</h2>
         <p className="text-sm text-slate-500">
           Details customers shared with {a.character_name} when they wanted a follow-up or asked the team to call back.
-          {a.mode !== "agentic" && " Turn on Actions in Persona & brand to start collecting them."}
+          {a.mode !== "agentic" && " Turn on Actions (Actions → Mode & playbook) to start collecting them."}
         </p>
       </div>
       {!leads.length ? (

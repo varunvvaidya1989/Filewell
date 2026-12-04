@@ -9,6 +9,8 @@ import { channelForAssistant } from "@/lib/whatsapp";
 import { resolveLocale, t, welcomeFor, widgetStrings } from "@/lib/i18n/widget";
 import { appNames, appPaths, iconVersion } from "@/lib/app-install";
 import { hasBusiness, parseBusiness } from "@/lib/business";
+import { parseTheme } from "@/lib/widget-theme";
+import { logoUrl } from "@/lib/brand-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +63,7 @@ export default async function WidgetPage({ params, searchParams }: Props) {
   const wa = channelForAssistant(a.id);
   const whatsapp = wa?.enabled && wa.display_number && planFor(owner?.plan).whatsapp ? wa.display_number.replace(/[^\d]/g, "") : null;
   const business = parseBusiness(a.business_profile);
+  const theme = parseTheme(a.widget_theme);
   return (
     <WidgetChat
       business={hasBusiness(business) ? business : null}
@@ -75,6 +78,8 @@ export default async function WidgetPage({ params, searchParams }: Props) {
       whatsapp={whatsapp}
       locale={locale}
       strings={widgetStrings(locale)}
+      theme={theme}
+      logo={logoUrl(a.public_key, theme.logo)}
     />
   );
 }

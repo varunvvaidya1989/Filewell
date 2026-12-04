@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { db, currentMonth } from "@/lib/db";
 import { planFor } from "@/lib/plans";
+import { BUSINESS_TYPES, formatPhone, type BusinessType } from "@/lib/profile";
 import { Badge, Card, PageHeader, fmtDate } from "@/components/ui";
 
 export const metadata = { title: "Admin" };
 
-type UserRow = { id: string; email: string; name: string; plan: string; role: string; account_type: string; created_at: number; assistants: number; msgs: number };
+type UserRow = { id: string; email: string; name: string; plan: string; role: string; account_type: string; created_at: number; assistants: number; msgs: number;
+  phone: string | null; business_type: string | null; business_name: string | null; city: string | null; state: string | null; country: string | null };
 type ConvRow = { id: string; title: string; source: string; updated_at: number; assistant: string; owner: string; message_count: number };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; source?: string }> }) {
@@ -23,9 +25,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const users = conn
     .prepare(
       `SELECT u.id, u.email, u.name, u.plan, u.role, u.account_type, u.created_at,
+        p.phone, p.business_type, p.business_name, p.city, p.state, p.country,
         (SELECT COUNT(*) FROM assistants a WHERE a.user_id = u.id) AS assistants,
         (SELECT COUNT(*) FROM usage_events e WHERE e.user_id = u.id AND e.month = ?) AS msgs
-       FROM users u ORDER BY u.created_at DESC LIMIT 100`,
+       FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC LIMIT 100`,
     )
     .all(month) as UserRow[];
   const like = `%${q}%`;
@@ -93,14 +96,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <Card className="overflow-x-auto" tabIndex={0} aria-label="Scrollable table">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase tracking-wide">
-              <tr><th className="px-4 py-2.5">User</th><th className="px-4">Plan</th><th className="px-4">Assistants</th><th className="px-4">Messages (month)</th><th className="px-4">Joined</th></tr>
+              <tr><th className="px-4 py-2.5">User</th><th className="px-4">Business</th><th className="px-4">Plan</th><th className="px-4">Assistants</th><th className="px-4">Messages (month)</th><th className="px-4">Joined</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {users.map((u) => (
                 <tr key={u.id}>
                   <td className="px-4 py-2.5">
                     <div className="font-medium">{u.name || "—"} {u.role === "admin" && <Badge tone="amber">admin</Badge>} {u.account_type === "client" && <Badge tone="brand">client</Badge>}</div>
-                    <div className="text-xs text-slate-500">{u.email}</div>
+                    <div className="text-xs text-slate-500">{u.email}{u.phone ? ` · ${formatPhone(u.phone)}` : ""}</div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div>{u.business_name || (u.business_type ? "—" : <span className="text-slate-400">Not set</span>)}</div>
+                    <div className="text-xs text-slate-500">
+                      {[u.business_type && BUSINESS_TYPES[u.business_type as BusinessType]?.label, u.city, u.state || (u.country !== "India" ? u.country : "")].filter(Boolean).join(" · ")}
+                    </div>
                   </td>
                   <td className="px-4"><Badge tone={planFor(u.plan).id === "free" ? "slate" : "brand"}>{planFor(u.plan).name}</Badge></td>
                   <td className="px-4 tabular-nums">{u.assistants}</td>

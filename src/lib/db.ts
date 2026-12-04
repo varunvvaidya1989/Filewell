@@ -243,6 +243,68 @@ CREATE TABLE IF NOT EXISTS connections (
 );
 CREATE INDEX IF NOT EXISTS connections_assistant ON connections(assistant_id);
 -- OAuth sign-ins in progress (single use, 10 minutes).
+-- A company logo for an assistant's widget (header and splash screen). Kept out of the assistants
+-- row so the image isn't read on every lookup; served by /api/widget/[key]/logo.
+CREATE TABLE IF NOT EXISTS brand_logos (
+  assistant_id TEXT PRIMARY KEY REFERENCES assistants(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  data BLOB NOT NULL,
+  hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+-- About the person and business behind an account (src/lib/profile.ts). The legal name and GSTIN
+-- stay on users (billing_name, gstin) because billing reads them.
+CREATE TABLE IF NOT EXISTS user_profiles (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  phone TEXT NOT NULL DEFAULT '',
+  job_title TEXT NOT NULL DEFAULT '',
+  whatsapp_updates INTEGER NOT NULL DEFAULT 0,
+  business_type TEXT NOT NULL DEFAULT '',
+  entity_type TEXT NOT NULL DEFAULT '',
+  business_name TEXT NOT NULL DEFAULT '',
+  website TEXT NOT NULL DEFAULT '',
+  team_size TEXT NOT NULL DEFAULT '',
+  client_count TEXT NOT NULL DEFAULT '',
+  address_line1 TEXT NOT NULL DEFAULT '',
+  address_line2 TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT '',
+  postal_code TEXT NOT NULL DEFAULT '',
+  country TEXT NOT NULL DEFAULT 'India',
+  referral_source TEXT NOT NULL DEFAULT '',
+  -- Set when the welcome step is finished or skipped, so it is only shown once.
+  onboarded_at INTEGER,
+  updated_at INTEGER NOT NULL
+);
+-- Help & support requests from agency owners to the HelpHai team (src/lib/support-store.ts).
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id TEXT PRIMARY KEY,
+  number INTEGER NOT NULL UNIQUE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  -- open: waiting on HelpHai · answered: waiting on the customer · resolved
+  status TEXT NOT NULL DEFAULT 'open',
+  assistant_id TEXT REFERENCES assistants(id) ON DELETE SET NULL,
+  rating INTEGER,
+  user_seen_at INTEGER NOT NULL,
+  staff_seen_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  resolved_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status, updated_at);
+CREATE TABLE IF NOT EXISTS support_messages (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+  -- NULL for automatic messages (the acknowledgement).
+  author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  from_staff INTEGER NOT NULL DEFAULT 0,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_support_messages_ticket ON support_messages(ticket_id, created_at);
 -- An agency sign-in with Google in progress (single use, 10 minutes). Separate from oauth_states,
 -- which are for connecting a Google account to one assistant.
 CREATE TABLE IF NOT EXISTS login_states (
@@ -539,6 +601,8 @@ function migrate(conn: Database.Database) {
   add("timezone", "TEXT NOT NULL DEFAULT 'Asia/Kolkata'");
   // Privacy notice shown before the assistant collects personal details (DPDP).
   add("consent_text", "TEXT NOT NULL DEFAULT ''");
+  // Widget look: header style, accent, font, corners, splash screen (JSON, see src/lib/widget-theme.ts).
+  add("widget_theme", "TEXT NOT NULL DEFAULT '{}'");
 
   const mcols = new Set((conn.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((c) => c.name));
   // JSON GuardResult when a guardrail blocked the message or replaced the reply.
@@ -677,6 +741,8 @@ export type Assistant = {
   timezone: string;
   /** Privacy notice shown before the assistant collects personal details. */
   consent_text: string;
+  /** Widget look (JSON): see src/lib/widget-theme.ts. */
+  widget_theme: string;
   created_at: number;
 };
 
