@@ -65,6 +65,8 @@ const SCRIPT = String.raw`(function () {
   function toggle() {
     open = !open;
     frame.style.display = open ? 'block' : 'none';
+    // Lets the chat play its splash screen the first time it is opened.
+    if (open) { try { frame.contentWindow.postMessage({ type: 'helphai:open' }, origin); } catch (e) {} }
     teaser.style.display = 'none';
     markSeen();
     btn.innerHTML = open ? closeIcon() : face;

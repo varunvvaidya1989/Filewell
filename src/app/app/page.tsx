@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { Bot, FileText, MessagesSquare } from "lucide-react";
+import { redirect } from "next/navigation";
+import { Bot, CircleUser, FileText, MessagesSquare } from "lucide-react";
+import { getProfile } from "@/lib/profile-store";
+import { missingProfile } from "@/lib/profile";
 import { requireUser } from "@/lib/auth";
 import { listAssistantsFor, type AssistantListItem } from "@/lib/clients";
 import { usageFor } from "@/lib/usage";
@@ -63,10 +66,29 @@ export default async function Dashboard() {
     );
   }
 
+  // New (and existing) agency owners see the short welcome step once, until they finish or skip it.
+  const profile = getProfile(user);
+  if (!profile.onboarded_at) redirect("/app/welcome");
+  const missing = missingProfile(profile);
+
   const usage = usageFor(user);
   return (
     <div className="p-4 sm:p-8 max-w-6xl mx-auto">
       <PageHeader title="Assistants" description="One assistant per client — each with its own knowledge base, persona and branding." actions={<NewAssistant />} />
+
+      {missing.length > 0 && (
+        <Link
+          href="/app/account"
+          className="mb-6 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm hover:border-brand-500 transition-colors duration-200"
+        >
+          <CircleUser size={20} className="text-brand-600 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium text-slate-900">Finish your account details</span>
+            <span className="block text-slate-600">Add your {missing.join(", ").replace(/, ([^,]*)$/, " and $1")}. We need them for your GST invoices and to reach you about your account.</span>
+          </span>
+          <span className="font-medium text-brand-700 whitespace-nowrap">Complete →</span>
+        </Link>
+      )}
 
       <div className="grid sm:grid-cols-3 gap-4 mb-8">
         <Card className="p-4"><Meter label="AI messages this month" value={usage.messages} max={usage.messageLimit} /></Card>

@@ -6,6 +6,8 @@ import { textOn } from "@/lib/color";
 import { fmt, type Locale, type WidgetStrings } from "@/lib/i18n/widget";
 import { directionsHref, mailHref, prettyUrl, telHref, webHref, type BusinessProfile } from "@/lib/business";
 import { cx } from "./ui";
+import { Splash, useSplash, WidgetHeader } from "./WidgetChrome";
+import { themeStyle, type WidgetTheme } from "@/lib/widget-theme";
 
 type ChatSummary = { id: string; title: string; updated_at: number };
 type View = "chat" | "history" | "about";
@@ -78,8 +80,12 @@ export function WidgetChat(props: {
   locale: Locale;
   strings: WidgetStrings;
   business?: BusinessProfile | null;
+  theme: WidgetTheme;
+  /** Company logo URL, or null. */
+  logo: string | null;
 }) {
   const s = props.strings;
+  const splash = useSplash(props.theme.splash);
   const [ready, setReady] = useState(false);
   const [visitorId, setVisitorId] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -164,46 +170,54 @@ export function WidgetChat(props: {
   const dateFmt = new Intl.DateTimeFormat(`${props.locale}-IN`, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
   return (
-    <main lang={props.locale} className="flex flex-col h-dvh bg-white">
-      <header className="flex items-center gap-3 px-4 py-3 shrink-0" style={{ background: props.color, color: textOn(props.color) }}>
-        <span className="relative shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={props.avatar} alt="" className="h-10 w-10 rounded-full object-cover bg-white ring-2 ring-white/40" />
-          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2" style={{ ["--tw-ring-color" as string]: props.color }} />
-        </span>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-sm font-semibold truncate flex items-center gap-1.5">
-            {props.characterName}
-            <span className="rounded px-1 py-px text-xs font-semibold uppercase tracking-wide ring-1 ring-current/40" title={s.aiAssistant}>AI</span>
-          </h1>
-          <div className="text-xs truncate">
-            {props.role ? `${props.role[0].toUpperCase()}${props.role.slice(1)} · ` : ""}
-            {props.brand}
-          </div>
-        </div>
-        {props.whatsapp && (
-          <a
-            href={`https://wa.me/${props.whatsapp}`}
-            target="_blank"
-            rel="noreferrer"
-            title={fmt(s.whatsapp, { name: props.characterName })}
-            aria-label={fmt(s.whatsapp, { name: props.characterName })}
-            className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15"
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.8 14.03c-.25.69-1.44 1.32-1.98 1.36-.51.04-.99.24-3.33-.69-2.82-1.11-4.6-4-4.74-4.18-.14-.19-1.13-1.5-1.13-2.87 0-1.36.71-2.03.97-2.31.25-.28.55-.35.73-.35l.53.01c.17.01.4-.06.62.48.23.55.78 1.91.85 2.05.07.14.12.3.02.48-.09.19-.14.3-.28.46-.14.16-.29.36-.42.49-.14.14-.28.29-.12.57.16.28.72 1.19 1.55 1.92 1.06.95 1.96 1.24 2.24 1.38.28.14.44.12.6-.07.17-.19.7-.81.88-1.09.19-.28.37-.23.62-.14.25.09 1.6.76 1.88.9.28.14.46.21.53.32.07.12.07.67-.18 1.36Z" />
-            </svg>
-          </a>
-        )}
-        {(install.prompt || install.ios) && (
-          <button onClick={onInstall} title={s.installApp} aria-label={s.installApp} className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
-            <Download size={17} />
-          </button>
-        )}
-        <button onClick={reset} title={s.startNew} aria-label={s.newConversation} className="h-11 w-11 flex items-center justify-center rounded-md hover:bg-white/15">
-          <RotateCcw size={16} />
-        </button>
-      </header>
+    <main lang={props.locale} className="hh-theme relative flex flex-col h-dvh bg-white" style={themeStyle(props.theme)}>
+      <Splash
+        state={splash.state}
+        theme={props.theme}
+        color={props.color}
+        logo={props.logo}
+        brand={props.brand}
+        characterName={props.characterName}
+        avatar={props.avatar}
+        subtitle={fmt(s.chatWith, { name: props.characterName })}
+        footer={props.showBranding ? s.poweredBy : null}
+      />
+      <WidgetHeader
+        theme={props.theme}
+        color={props.color}
+        logo={props.logo}
+        brand={props.brand}
+        characterName={props.characterName}
+        avatar={props.avatar}
+        role={props.role}
+        aiLabel={s.aiAssistant}
+        actions={
+          <>
+            {props.whatsapp && (
+              <a
+                href={`https://wa.me/${props.whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                title={fmt(s.whatsapp, { name: props.characterName })}
+                aria-label={fmt(s.whatsapp, { name: props.characterName })}
+                className="hh-act h-11 w-11 flex items-center justify-center rounded-md"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.8 14.03c-.25.69-1.44 1.32-1.98 1.36-.51.04-.99.24-3.33-.69-2.82-1.11-4.6-4-4.74-4.18-.14-.19-1.13-1.5-1.13-2.87 0-1.36.71-2.03.97-2.31.25-.28.55-.35.73-.35l.53.01c.17.01.4-.06.62.48.23.55.78 1.91.85 2.05.07.14.12.3.02.48-.09.19-.14.3-.28.46-.14.16-.29.36-.42.49-.14.14-.28.29-.12.57.16.28.72 1.19 1.55 1.92 1.06.95 1.96 1.24 2.24 1.38.28.14.44.12.6-.07.17-.19.7-.81.88-1.09.19-.28.37-.23.62-.14.25.09 1.6.76 1.88.9.28.14.46.21.53.32.07.12.07.67-.18 1.36Z" />
+                </svg>
+              </a>
+            )}
+            {(install.prompt || install.ios) && (
+              <button onClick={onInstall} title={s.installApp} aria-label={s.installApp} className="hh-act h-11 w-11 flex items-center justify-center rounded-md">
+                <Download size={17} />
+              </button>
+            )}
+            <button onClick={reset} title={s.startNew} aria-label={s.newConversation} className="hh-act h-11 w-11 flex items-center justify-center rounded-md">
+              <RotateCcw size={16} />
+            </button>
+          </>
+        }
+      />
       {iosHint && (
         <div role="status" className="flex items-start gap-2 px-4 py-2.5 text-sm bg-slate-50 border-b border-slate-200 text-slate-700">
           <Share size={16} className="mt-0.5 shrink-0" aria-hidden />

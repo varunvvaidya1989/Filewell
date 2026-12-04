@@ -56,7 +56,7 @@ export function AgentSettings({ assistant, canAgentic, canAdvanced }: { assistan
             </h2>
             <p className="text-sm text-slate-500 mt-0.5">
               Let the assistant do things for customers, not only answer: take their details for a callback, hand the chat to your team, and book
-              appointments (set up in Booking setup). Anything that changes a booking or a record is always shown to the customer to confirm first.
+              appointments (set up in Appointments → Setup). Anything that changes a booking or a record is always shown to the customer to confirm first.
             </p>
           </div>
           {!canAgentic && (

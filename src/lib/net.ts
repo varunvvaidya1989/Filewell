@@ -23,7 +23,7 @@ export class NetError extends Error {
   }
 }
 
-export type NetResponse = { status: number; headers: Headers; text: string; json<T = unknown>(): T };
+export type NetResponse = { status: number; headers: Headers; text: string; json<T = unknown>(): T; /** Raw body (guardedFetch only). */ bytes?: Buffer; /** The URL that answered, after any redirects (guardedFetch only). */ url?: string };
 
 function ipv4Blocked(ip: string): boolean {
   const [a, b] = ip.split(".").map(Number);
@@ -86,7 +86,13 @@ function checkUrl(url: string, hosts?: string[]): URL {
   return u;
 }
 
-type Opts = { timeoutMs?: number; maxBytes?: number; signal?: AbortSignal };
+type Opts = {
+  timeoutMs?: number;
+  maxBytes?: number;
+  signal?: AbortSignal;
+  /** guardedFetch only: follow up to this many redirects, checking every hop like the first URL. Default 0. */
+  redirects?: number;
+};
 
 async function readCapped(res: Response, maxBytes: number): Promise<string> {
   const reader = res.body?.getReader();
@@ -162,7 +168,16 @@ export async function guardedFetch(url: string, init: { method?: string; headers
         const status = res.statusCode || 0;
         if (status >= 300 && status < 400) {
           res.resume();
-          return reject(new NetError("redirect", "Redirects are not followed"));
+          const location = res.headers.location;
+          if (!opts.redirects || !location) return reject(new NetError("redirect", "Redirects are not followed"));
+          let next: string;
+          try {
+            next = new URL(location, u).toString();
+          } catch {
+            return reject(new NetError("redirect", "Bad redirect"));
+          }
+          // Each hop goes through checkUrl and the guarded DNS lookup again.
+          return guardedFetch(next, status === 303 ? { headers: init.headers } : init, { ...opts, redirects: opts.redirects - 1 }).then(resolve, reject);
         }
         const chunks: Buffer[] = [];
         let size = 0;
@@ -177,7 +192,8 @@ export async function guardedFetch(url: string, init: { method?: string; headers
         res.on("end", () => {
           const headers = new Headers();
           for (const [k, v] of Object.entries(res.headers)) if (v != null) headers.set(k, Array.isArray(v) ? v.join(", ") : String(v));
-          resolve(wrap(status, headers, Buffer.concat(chunks).toString("utf8")));
+          const body = Buffer.concat(chunks);
+          resolve({ ...wrap(status, headers, body.toString("utf8")), bytes: body, url: u.toString() });
         });
         res.on("error", reject);
       },

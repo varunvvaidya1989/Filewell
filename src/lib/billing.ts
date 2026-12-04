@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { db, type User } from "./db";
 import { PAID_PLANS, PLANS, type Cycle, type PlanId } from "./plans";
+import { getProfile } from "./profile-store";
 
 /**
  * Razorpay Subscriptions (INR). Server-side only.
@@ -59,6 +60,26 @@ export type RazorpaySubscription = {
   notes?: Record<string, string>;
 };
 
+/**
+ * Notes attached to the subscription for GST invoices: legal name, GSTIN, and the billing address
+ * (its state is the place of supply). Razorpay allows 15 notes of up to 256 characters each.
+ */
+export function invoiceNotes(user: User, plan: PlanId, cycle: Cycle): Record<string, string> {
+  const p = getProfile(user);
+  const address = [p.address_line1, p.address_line2, p.city, p.state && `${p.state} ${p.postal_code}`.trim(), p.country].filter(Boolean).join(", ");
+  return {
+    userId: user.id,
+    email: user.email,
+    plan,
+    cycle,
+    gstin: user.gstin || "",
+    billing_name: user.billing_name || p.business_name || user.name || "",
+    phone: p.phone,
+    address: p.address_line1 ? address.slice(0, 256) : "",
+    state: p.state,
+  };
+}
+
 export function createSubscription(user: User, plan: PlanId, cycle: Cycle) {
   const planId = planIdFor(plan, cycle);
   if (!planId) throw new RazorpayError(400, `The ${PLANS[plan].name} ${cycle} plan isn't configured on this server.`);
@@ -67,7 +88,7 @@ export function createSubscription(user: User, plan: PlanId, cycle: Cycle) {
     // Number of billing cycles before the subscription ends: 10 years either way.
     total_count: cycle === "yearly" ? 10 : 120,
     customer_notify: 1,
-    notes: { userId: user.id, email: user.email, plan, cycle, gstin: user.gstin || "", billing_name: user.billing_name || "" },
+    notes: invoiceNotes(user, plan, cycle),
   });
 }
 
@@ -148,4 +169,4 @@ export function applySubscription(sub: RazorpaySubscription): { userId: string; 
   return { userId: user.id, plan: user.plan };
 }
 
-export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+export { GSTIN_RE } from "./profile";

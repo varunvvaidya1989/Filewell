@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Bot, CreditCard, LogOut, Menu, ShieldCheck, Sparkles, Users, X } from "lucide-react";
+import { BarChart3, Bot, CircleUser, CreditCard, LifeBuoy, LogOut, Menu, ShieldCheck, Sparkles, Users, X } from "lucide-react";
 import { Logo, Meter, cx } from "./ui";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Sidebar(props: {
   email: string;
@@ -14,6 +15,8 @@ export function Sidebar(props: {
   planName: string;
   paid: boolean;
   usage: { messages: number; messageLimit: number };
+  /** Support requests with a HelpHai reply not yet read. */
+  supportUnread?: number;
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -28,6 +31,8 @@ export function Sidebar(props: {
         ]),
     { href: "/app/prompts", label: "Saved prompts", icon: Sparkles, active: path.startsWith("/app/prompts") },
     ...(props.isClient ? [] : [{ href: "/app/billing", label: "Plan & billing", icon: CreditCard, active: path.startsWith("/app/billing") }]),
+    { href: "/app/account", label: props.isClient ? "Your account" : "Account & business", icon: CircleUser, active: path.startsWith("/app/account") },
+    ...(props.isClient ? [] : [{ href: "/app/support", label: "Help & support", icon: LifeBuoy, active: path.startsWith("/app/support"), badge: props.supportUnread || 0 }]),
     ...(props.isAdmin ? [{ href: "/admin", label: "Admin", icon: ShieldCheck, active: path.startsWith("/admin") }] : []),
   ];
 
@@ -56,6 +61,11 @@ export function Sidebar(props: {
             )}
           >
             <n.icon size={17} /> {n.label}
+            {"badge" in n && !!n.badge && (
+              <span className="ml-auto rounded-full bg-red-600 text-white px-1.5 text-[11px] leading-4" aria-label={`${n.badge} new ${n.badge === 1 ? "reply" : "replies"}`}>
+                {n.badge}
+              </span>
+            )}
           </Link>
         ))}
       </nav>
@@ -71,6 +81,7 @@ export function Sidebar(props: {
           <Meter label="Messages this month" value={props.usage.messages} max={props.usage.messageLimit} />
         </div>
         )}
+        <ThemeToggle />
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-500 to-purple-500 text-white flex items-center justify-center text-sm font-semibold shrink-0">
             {(props.name || props.email)[0]?.toUpperCase()}

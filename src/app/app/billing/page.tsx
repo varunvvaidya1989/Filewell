@@ -4,7 +4,10 @@ import { usageFor } from "@/lib/usage";
 import { razorpayConfigured } from "@/lib/billing";
 import { Badge, Card, Meter, PageHeader } from "@/components/ui";
 import { PricingTable } from "@/components/PricingTable";
-import { BillingDetails, CancelSubscription } from "@/components/BillingActions";
+import { CancelSubscription } from "@/components/BillingActions";
+import Link from "next/link";
+import { getProfile } from "@/lib/profile-store";
+import { missingProfile } from "@/lib/profile";
 
 export const metadata = { title: "Plan & billing" };
 
@@ -18,6 +21,11 @@ export default async function BillingPage() {
   const paid = plan.id !== "free";
   const cancelling = user.subscription_status === "cancelling";
   const periodEnd = user.current_period_end ? fmtDay(user.current_period_end) : null;
+  const profile = getProfile(user);
+  const address = [profile.address_line1, profile.address_line2, profile.city, [profile.state, profile.postal_code].filter(Boolean).join(" "), profile.country]
+    .filter(Boolean)
+    .join(", ");
+  const invoiceIncomplete = missingProfile(profile).includes("address");
 
   let status: { text: string; tone: "green" | "amber" | "slate" | "red" } = { text: "Free plan", tone: "slate" };
   if (paid) {
@@ -65,12 +73,33 @@ export default async function BillingPage() {
       />
 
       <Card className="p-6">
-        <h2 className="font-semibold">Billing details</h2>
-        <p className="text-sm text-slate-500 mt-0.5 mb-4">
-          Razorpay emails you a receipt for every payment. Your business name and GSTIN are sent to Razorpay with each new subscription, so
-          save them before you subscribe.
-        </p>
-        <BillingDetails name={user.billing_name || ""} gstin={user.gstin || ""} />
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h2 className="font-semibold">Invoice details</h2>
+            <p className="text-sm text-slate-500 mt-0.5 max-w-2xl">
+              Razorpay emails you a receipt for every payment. These details go to Razorpay with each new subscription, so check them before you
+              subscribe.
+            </p>
+          </div>
+          <Link href="/app/account" className="text-sm font-medium text-brand-700 hover:underline min-h-11 sm:min-h-0 inline-flex items-center">
+            Edit in Account &amp; business →
+          </Link>
+        </div>
+        <dl className="mt-4 grid sm:grid-cols-3 gap-4 text-sm">
+          <div>
+            <dt className="text-slate-500">Legal name</dt>
+            <dd className="font-medium mt-0.5">{user.billing_name || profile.business_name || user.name || "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">GSTIN</dt>
+            <dd className="font-medium font-mono mt-0.5">{user.gstin || "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Billing address</dt>
+            <dd className="font-medium mt-0.5">{profile.address_line1 ? address : <span className="text-amber-700">Not added yet</span>}</dd>
+          </div>
+        </dl>
+        {invoiceIncomplete && <p className="text-sm text-amber-700 mt-3">Add your billing address so your GST invoices show the right place of supply.</p>}
       </Card>
     </div>
   );

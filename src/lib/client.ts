@@ -8,7 +8,10 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const { error, field } = data as { error?: string; field?: string };
+    throw Object.assign(new Error(error || `Request failed (${res.status})`), { field });
+  }
   return data as T;
 }
 

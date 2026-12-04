@@ -255,7 +255,7 @@ export function SheetsSetup({ assistantId, initial, canUse, googleReady }: { ass
           Let the assistant look up rows in your sheets (orders, students, fees), and, if you allow it, add or change them. You choose which columns it can see.
           With a phone column, customers only ever see and change their own rows. Every change is shown to the customer on a card to confirm first.
         </p>
-        {!canUse && <p className="text-sm text-amber-700 mt-1">Records need the Growth or Agency plan, and Actions turned on in Persona &amp; brand.</p>}
+        {!canUse && <p className="text-sm text-amber-700 mt-1">Records need the Growth or Agency plan, and Actions turned on in Actions → Mode &amp; playbook.</p>}
       </Card>
 
       {setup.alerts.length > 0 && (

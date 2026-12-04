@@ -10,6 +10,7 @@ Upload each folder's files on the assistant's **Knowledge** tab (PDF, TXT, MD, C
 | `carenest-dental/` | CareNest Dental Clinics: three dental clinics in Pune | Services and prices, appointments and policies |
 | `ledgerlite-saas/` | LedgerLite: GST billing software for small businesses | Pricing and plans, help center |
 | `sportstage/` | SportStage: multi-sport scoring and tournament app (a real product, with its real support addresses) | Company and features, getting started, FAQ, policies and support |
+| `auction-yodha/` | Auction Yodha: cricket auction and tournament platform (a real product, with its real support addresses) | Company and pricing, organizer guide, live auction guide, FAQ, policies and support. `system-prompt.md` has the assistant settings and test questions; don't upload it as knowledge. |
 
 ## Suggested assistant settings
 
